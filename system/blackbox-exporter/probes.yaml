@@ -29,13 +29,13 @@ spec:
         - https://argocd.nik-homelab.dev
         - https://bazarr.nik-homelab.dev
         - https://cleanuparr.nik-homelab.dev
-        - https://headlamp.nik-homelab.dev
         - https://home.nik-homelab.dev
         - https://infisical.nik-homelab.dev
         - https://lidarr.nik-homelab.dev
         - https://navidrome.nik-homelab.dev
         - https://prowlarr.nik-homelab.dev
         - https://qbittorrent.nik-homelab.dev
+        - https://radar.nik-homelab.dev
         - https://radarr.nik-homelab.dev
         - https://sonarr.nik-homelab.dev
 ---
