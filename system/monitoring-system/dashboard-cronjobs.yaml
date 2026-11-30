@@ -42,7 +42,7 @@ data:
           "id": 1,
           "type": "bargauge",
           "title": "Time since last success",
-          "description": "Thresholds match prometheusrule-backups.yaml: amber at 24h, red at the 26h where CronJobNotSucceeding fires. The */5 and */10 jobs sit near zero, so anything visible on their bar is already wrong.",
+          "description": "Thresholds match prometheusrule-backups.yaml: amber at 24h, red at the 26h where CronJobNotSucceeding fires. The */5 and */10 jobs sit near zero, so anything visible on their bar is already wrong. Excludes the weekly longhorn-system/weekly-trim, which would sit red six days in seven; CronJobNotSucceeding gives it a 7d 2h window instead.",
           "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "fieldConfig": {
@@ -65,7 +65,7 @@ data:
             {
               "refId": "A",
               "datasource": { "type": "prometheus", "uid": "${datasource}" },
-              "expr": "time() - kube_cronjob_status_last_successful_time",
+              "expr": "time() - kube_cronjob_status_last_successful_time{cronjob!=\"weekly-trim\"}",
               "legendFormat": "{{namespace}}/{{cronjob}}",
               "instant": true
             }
