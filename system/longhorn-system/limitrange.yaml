@@ -1,7 +1,7 @@
-# Instance managers and CSI sidecars ship requestless, so the scheduler sees this
-# namespace's ~1.4Gi as free; the chart's resources knob reaches longhornManager only, so a
-# namespace default is the only lever. defaultRequest only, never a limit: capping an
-# instance manager's memory turns reclaimable page cache into an OOMKill of a live replica.
+# Most Longhorn pods ship requestless: invisible to the scheduler, minimum CPU weight under
+# contention. Chart knobs miss the UI, driver-deployer and engine-image; this reaches all.
+# defaultRequest only, never a limit: capping an instance manager's memory turns
+# reclaimable page cache into an OOMKill of a live replica.
 apiVersion: v1
 kind: LimitRange
 metadata:
@@ -11,4 +11,5 @@ spec:
   limits:
     - type: Container
       defaultRequest:
+        cpu: 10m
         memory: 128Mi
