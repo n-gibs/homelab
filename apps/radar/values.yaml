@@ -13,6 +13,12 @@ extraArgs:
   - --mcp-read-only
   - --no-version-check
 
+# The default also ignores *-system, which hides longhorn, monitoring and the
+# gateway. cpuLimitMissing contradicts the repo's no-CPU-limit rule.
+audit:
+  ignoredNamespaces: [kube-system, kube-node-lease, kube-public]
+  disabledChecks: [cpuLimitMissing]
+
 # No CPU limit: VPA preserves request:limit and would throttle a shrinking request.
 resources:
   requests:
