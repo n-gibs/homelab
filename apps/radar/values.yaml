@@ -14,11 +14,17 @@ extraArgs:
   - --no-version-check
 
 # The default also ignores *-system, which hides longhorn, monitoring and the
-# gateway. cpuLimitMissing contradicts the no-CPU-limit rule; most apps here are
-# single-replica on purpose, so singleReplica and missingPDB would only be noise.
+# gateway. Disabled: what the no-CPU-limit rule, single-replica apps, and
+# upstream images we don't patch (s6 needs a writable root) would always flag.
 audit:
   ignoredNamespaces: [kube-system, kube-node-lease, kube-public]
-  disabledChecks: [cpuLimitMissing, missingPDB, singleReplica]
+  disabledChecks:
+    - automountServiceAccountToken
+    - cpuLimitMissing
+    - missingPDB
+    - privilegeEscalation
+    - readOnlyRootFs
+    - singleReplica
 
 # No CPU limit: VPA preserves request:limit and would throttle a shrinking request.
 resources:
