@@ -4,7 +4,7 @@ csi:
   kubeletRootDir: /var/lib/kubelet
   # Chart defaults are 3 replicas each -- 12 sidecar pods for 8 tiny volumes on a 3-node
   # cluster, the same requestless-density pattern the plan's global constraints exist to
-  # prevent. No resources knob exists for these, so replica count is the only lever.
+  # prevent. Their requests come from limitrange.yaml; replica count sets the density.
   attacherReplicaCount: 2
   provisionerReplicaCount: 2
   resizerReplicaCount: 2
@@ -60,7 +60,8 @@ longhornUI:
 
 # Requestless containers are invisible to the scheduler and count as free capacity, which
 # is how worker-00 accumulated seventeen of them. Same note as system/nfs-provisioner.
-# longhornManager is the only component this chart exposes a resources knob for.
+# Everything else takes its request from limitrange.yaml, which also reaches pods no
+# chart resources knob covers.
 longhornManager:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
