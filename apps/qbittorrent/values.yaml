@@ -1,5 +1,8 @@
 controllers:
   main:
+    # gluetun needs NET_ADMIN for its firewall. imageTagLatest stays visible on purpose.
+    annotations:
+      radarhq.io/ignore-checks: dangerousCapabilities
     pod:
       nodeSelector:
         homelab.io/media: "true"
