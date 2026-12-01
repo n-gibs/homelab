@@ -30,6 +30,11 @@ defaultSettings:
   # The chart default is 0, meaning "deploy the new engine and never adopt it". 1 lets Longhorn
   # live-upgrade attached healthy volumes one node at a time, so the data plane follows.
   concurrentAutomaticEngineUpgradePerNodeLimit: 1
+  # Rebuilds after an outage leave the old replica folder behind and nothing else reclaims it.
+  # Not `instance`: that kills runtime processes. The week matters because an orphan can be the
+  # last good copy of a faulted volume, and the 300s default leaves no time to notice.
+  orphanResourceAutoDeletion: replica-data
+  orphanResourceAutoDeletionGracePeriod: 604800
 
 # The chart's own values comment says to disable this under GitOps -- ArgoCD, not the
 # pre-upgrade job, owns the upgrade sequencing here.

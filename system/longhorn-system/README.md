@@ -255,6 +255,18 @@ so for those eight, removing the PVC from git and letting ArgoCD prune it
 destroys the data immediately, with no `Released` PV to reclaim. Confirm each
 volume's Longhorn backup exists in the backupstore before that PVC is removed.
 
+Replica folders orphan the same quiet way: a rebuild after an outage writes a new
+folder and leaves the old one on disk. `orphanResourceAutoDeletion` deletes them at
+least a week after Longhorn notices, and a node reboot restarts that clock. List what
+is waiting with:
+
+```bash
+kubectl -n longhorn-system get orphans.longhorn.io -o wide
+```
+
+**Deleting an Orphan CR deletes its folder at once**, with no grace period. If a
+volume has faulted, copy the folder off the node before anything else touches it.
+
 ## Dashboards
 
 `dashboard.yaml` is fed by the longhorn-backend scrape that
