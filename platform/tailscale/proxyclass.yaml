@@ -4,6 +4,10 @@ metadata:
   name: homelab-subnet
 spec:
   statefulSet:
+    # The operator creates the router StatefulSet, privileged for subnet routing. These
+    # land on its metadata only; pod.annotations would change the template and restart it.
+    annotations:
+      radarhq.io/ignore-checks: privileged,gitops-unmanaged-workload
     pod:
       # The operator sets no affinity, so both router replicas could share a node and
       # fail together. Required, not preferred: with 2 replicas on 3 nodes it always fits.

@@ -177,6 +177,9 @@ kube-state-metrics:
                     path: [status, creationTime]
 
 prometheus-node-exporter:
+  # Host metrics need the host's PID, network and root filesystem.
+  daemonsetAnnotations:
+    radarhq.io/ignore-checks: hostPID,hostNetwork,sensitiveHostPath
   # The chart ships resources: {}, which left all three pods BestEffort.
   resources:
     requests:

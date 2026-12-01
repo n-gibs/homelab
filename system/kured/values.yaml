@@ -19,6 +19,10 @@ configuration:
   forceReboot: false
   annotateNodes: true
 
+# kured reboots the host from inside the pod, so it needs all three by design.
+dsAnnotations:
+  radarhq.io/ignore-checks: privileged,hostPID,sensitiveHostPath
+
 # DaemonSet: every request here lands on all three nodes. No cpu limit, per the LimitRange rule.
 resources:
   requests:
