@@ -1,3 +1,11 @@
+# Helm-installed by design, so Radar's helm-only check skips ArgoCD and still flags any
+# other workload someone installs with the helm CLI.
+global:
+  deploymentAnnotations:
+    radarhq.io/ignore-checks: gitops-helm-only-workload
+  statefulsetAnnotations:
+    radarhq.io/ignore-checks: gitops-helm-only-workload
+
 server:
   # Keep this inside the existing server block: a second top-level `server:` key silently
   # wins in YAML, which drops everything below it.
