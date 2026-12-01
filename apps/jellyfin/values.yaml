@@ -36,6 +36,17 @@ controllers:
             # ahead of the writer. That is what 1536Mi did not have.
             memory: 4Gi
           # No cpu limit on purpose -- see limitrange.yaml.
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /health
+            port: 8096
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:
