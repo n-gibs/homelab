@@ -3,14 +3,6 @@ controllers:
     # gluetun needs NET_ADMIN for its firewall. imageTagLatest stays visible on purpose.
     annotations:
       radarhq.io/ignore-checks: dangerousCapabilities
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
     initContainers:
       fix-perms:
         # renovate: datasource=docker depName=busybox

@@ -171,17 +171,8 @@ persistence:
       - path: /config
 ```
 
-For media apps that need the shared data volume, add the nodeSelector, toleration, and NFS mount:
+For media apps that need the shared data volume, add the NFS mount (no node pin: every node can reach the NAS):
 ```yaml
-controllers:
-  main:
-    pod:
-      # worker-01 carries no taint, so no toleration is needed — just the selector.
-      nodeSelector:
-        homelab.io/media: "true"
-    containers:
-      ...
-
 persistence:
   data:
     type: nfs
@@ -314,6 +305,5 @@ Watch sync: `kubectl get application -n argocd` or check ArgoCD UI at `argocd.ni
 - [ ] Each alert that reads a metric has a matching `<Thing>MetricsMissing` `absent()` guard
 - [ ] Thresholds measured against the live baseline, with that baseline in the comment
 - [ ] Rules pass `promtool check rules` and a server-side dry-run, and do not fire the moment they land
-- [ ] nodeSelector `homelab.io/media: "true"` if accessing `/data` on NFS (no toleration — worker-01 is untainted)
 - [ ] Secrets created in Infisical at `/<appname>/<secret-name>` and an `infisical-secret.yaml` committed
 - [ ] If arr-stack app: added to `wire-media` recipe in `Justfile` (root folder and/or Prowlarr application link)
