@@ -28,6 +28,19 @@ controllers:
           # request drags the limit down with it and throttles the container.
           limits:
             memory: 1Gi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        # Not /health/ready: it checks the download clients, and one being down
+        # would take this UI offline with it.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /health
+            port: 11011
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:
