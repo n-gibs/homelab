@@ -19,6 +19,17 @@ controllers:
             # exactly the burst-for-a-second workload a ceiling ruins. Same reasoning as the
             # namespace LimitRange.
             memory: 1Gi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /health
+            port: 8191
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:
