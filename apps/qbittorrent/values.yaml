@@ -44,6 +44,17 @@ controllers:
             memory: 4Gi
           # No cpu limit: VPA preserves the request:limit ratio, so the 200m:2 declared
           # here became a 50m:500m pod -- a quarter of the intended ceiling.
+        probes:
+          # TCP on an explicit port: WebUI auth lives in mutable app config, and the
+          # primary service port is not reliably the WebUI. No liveness: NFS stalls.
+          readiness:
+            enabled: true
+            type: TCP
+            port: 8080
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
       gluetun:
         # Deliberately unpinned, unlike every other image here: gluetun's `latest` is a rolling
         # build off master and its newest release tag lags it, so pinning would roll the VPN
