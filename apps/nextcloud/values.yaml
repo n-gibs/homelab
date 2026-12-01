@@ -145,6 +145,21 @@ cronjob:
       limits:
         cpu: 500m
         memory: 512Mi
+    # The html volume is RWO and the cron pod mounts it too, so it must land on the app pod's node.
+    affinity:
+      podAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values:
+                    - nextcloud
+                - key: app.kubernetes.io/component
+                  operator: In
+                  values:
+                    - app
 
 persistence:
   enabled: true
@@ -155,12 +170,6 @@ persistence:
   nextcloudData:
     enabled: true
     existingClaim: nextcloud-data
-
-# local-path pins the pod to one node regardless; this makes it a choice. worker-01
-# is the NFS server, so file I/O stays local. Reuses the media label rather than
-# inventing a second name for the same node.
-nodeSelector:
-  homelab.io/media: "true"
 
 # REQUIRED. The default livenessProbe starts killing the pod ~40s in, well before a
 # first boot can rsync ~15k files and run the installer. 60 x 10s = 10 min budget.

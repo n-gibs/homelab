@@ -23,7 +23,7 @@ deschedulerPolicy:
       pluginConfig:
         - name: DefaultEvictor
           args:
-            # Skips pods no other node can take, which covers media pinned by homelab.io/media.
+            # Skips pods no other node can take, which covers Jellyfin, still pinned by homelab.io/media.
             nodeFit: true
             # CNPG instances are bound to their node's local-path volume.
             labelSelector:

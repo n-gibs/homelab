@@ -1,13 +1,5 @@
 controllers:
   main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
     containers:
       app:
         # renovate: datasource=github-releases depName=linuxserver/docker-prowlarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
