@@ -1,6 +1,6 @@
 # renovate: datasource=docker depName=ghcr.io/gethomepage/homepage
 image:
-  tag: v2.8.0
+  tag: v2.9.0
 
 enableRbac: true
 serviceAccount:
