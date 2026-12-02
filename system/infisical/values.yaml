@@ -9,6 +9,17 @@ infisical:
       memory: 512Mi
     limits:
       memory: 1Gi
+  # Honor drops a tainted or cordoned node from the count, so one node out does not
+  # leave the second replica Pending.
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
+      labelSelector:
+        matchLabels:
+          app: infisical-standalone
+          component: infisical
 
 # useExistingPostgresSecret belongs here, not under infisical: — misplaced, Helm
 # ignores it silently and no DB env vars render at all.
