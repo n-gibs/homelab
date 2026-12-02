@@ -25,18 +25,21 @@ dns01RecursiveNameserversOnly: true
 
 resources:
   requests:
+    cpu: 15m
     memory: 64Mi
   limits:
     memory: 128Mi
 cainjector:
   resources:
     requests:
+      cpu: 15m
       memory: 64Mi
     limits:
       memory: 128Mi
 webhook:
   resources:
     requests:
+      cpu: 15m
       memory: 64Mi
     limits:
       memory: 128Mi

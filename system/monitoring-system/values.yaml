@@ -92,6 +92,7 @@ kubelet:
 prometheusOperator:
   resources:
     requests:
+      cpu: 15m
       memory: 64Mi
     limits:
       memory: 128Mi
@@ -109,6 +110,7 @@ kube-state-metrics:
   # 3x, not 2x: VPA's target tracks the idle working set and a full relist lands ~1.7x above it.
   resources:
     requests:
+      cpu: 15m
       memory: 128Mi
     limits:
       memory: 384Mi
@@ -253,12 +255,14 @@ grafana:
   enabled: true
   resources:
     requests:
+      cpu: 25m
       memory: 512Mi
     limits:
       memory: 1Gi
   sidecar:
     resources:
       requests:
+        cpu: 10m
         memory: 64Mi
       limits:
         memory: 128Mi
