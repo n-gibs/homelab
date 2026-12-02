@@ -532,6 +532,7 @@
   loop:
     - "4240"      # cilium-health host probes
     - "4244"      # hubble peer: relay dials every agent's node IP, not a service VIP
+    - "4245"      # hubble-relay: hostNetwork, so its Service backend is a node IP (Radar)
     - "9962"      # cilium-agent metrics
     - "9963"      # cilium-operator metrics
     - "9965"      # hubble metrics
