@@ -354,14 +354,15 @@
       set -euo pipefail
       dir=/var/lib/node_exporter/textfile
       # Reads only the journal, so a stalled mount cannot hang this script.
-      journal="$(journalctl _TRANSPORT=kernel -q -o cat --since=-3min)"
+      journal="$(journalctl -k -q -o cat --since=-3min)"
       tmp="$(mktemp "${dir}/.nfs.XXXXXX")"
       {
         echo '# HELP node_nfs_not_responding_messages Kernel nfs server not-responding lines in the last 3 minutes.'
         echo '# TYPE node_nfs_not_responding_messages gauge'
         grep -oE 'nfs: server [^ ]+ not responding' <<<"${journal}" \
           | awk '{print $3}' | sort | uniq -c \
-          | awk '{printf "node_nfs_not_responding_messages{server=\"%s\"} %s\n", $2, $1}' || true
+          | awk '{printf "node_nfs_not_responding_messages{server=\"%s\"} %s\n", $2, $1}' \
+          || [[ $? -eq 1 ]]  # grep's no-match; any other failure aborts and the feed goes stale
       } >"${tmp}"
       chmod 0644 "${tmp}"
       mv "${tmp}" "${dir}/nfs.prom"

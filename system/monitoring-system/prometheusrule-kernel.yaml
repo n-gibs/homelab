@@ -55,13 +55,15 @@ spec:
               and the --collector.textfile.directory flag in
               system/monitoring-system/values.yaml.
 
-        # No `for:`: the kernel only logs after a request has hung for minutes, and the feed
-        # counts a 3-minute window, so it resolves on its own a few minutes after the stall.
+        # No `for:`: the kernel only logs after a request has hung for minutes. A quiet stall
+        # repeats the line every ~180s (timeo × (retrans+1)), the length of the feed's window,
+        # so some runs count 0 mid-stall; keep_firing_for bridges those gaps.
         - alert: NFSClientStalled
           expr: |
             max by (instance, server) (node_nfs_not_responding_messages)
               * on (instance) group_left (nodename) node_uname_info{job="node-exporter"}
               > 0
+          keep_firing_for: 5m
           labels:
             severity: critical
           annotations:
@@ -70,10 +72,12 @@ spec:
               The kernel on {{ $labels.nodename }} logged {{ $value }} "nfs: server
               {{ $labels.server }} not responding" lines in 3 minutes. The mounts are hard,
               so every app reading from that server is blocked, not erroring, and restarting
-              pods will not help. With NFSServerUnreachable also firing, the NAS is down.
-              Without it, nfsd still accepts connections but I/O is hung: check the pool and
-              disks in the TrueNAS UI. A server other than 192.168.30.144 is a stale mount to
-              a retired export: find the pod with `grep <server> /proc/mounts` on the node.
+              pods will not help. If NFSServerUnreachable fires too (it waits 3 minutes, so
+              give it that long), the NAS is down. If it stays quiet, nfsd still accepts
+              connections but I/O is hung: check the pool and disks in the TrueNAS UI. A server
+              other than 192.168.30.144 is a stale mount to a retired export: find the pod with
+              `grep <server> /proc/mounts` on the node. If this never clears, check
+              NFSStallFeedMissing: a stopped timer leaves the last count in place.
 
         - alert: NFSStallFeedMissing
           expr: |

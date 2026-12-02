@@ -231,7 +231,7 @@ in Sequence step 3, then silence the NAS-down alert for the window:
 
 ```bash
 kubectl -n monitoring-system exec alertmanager-monitoring-system-kube-pro-alertmanager-0 -c alertmanager -- \
-  amtool silence add alertname=~'NFSServerUnreachable|LokiMetricsMissing' --duration=2h \
+  amtool silence add alertname=~'NFSServerUnreachable|NFSClientStalled|LokiMetricsMissing' --duration=2h \
   --comment="HOM-12 NAS power-off" --alertmanager.url=http://localhost:9093
 ```
 
