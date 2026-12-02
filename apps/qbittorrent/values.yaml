@@ -1,6 +1,6 @@
 controllers:
   main:
-    # gluetun needs NET_ADMIN for its firewall. imageTagLatest stays visible on purpose.
+    # gluetun needs NET_ADMIN for its firewall.
     annotations:
       radarhq.io/ignore-checks: dangerousCapabilities
     initContainers:
@@ -48,12 +48,12 @@ controllers:
               timeoutSeconds: 5
               failureThreshold: 3
       gluetun:
-        # Deliberately unpinned, unlike every other image here: gluetun's `latest` is a rolling
-        # build off master and its newest release tag lags it, so pinning would roll the VPN
-        # container back rather than be a no-op. No renovate comment, so Renovate ignores it.
+        # `latest` is a rolling build off master and the newest release tag lags it, so a version
+        # pin would roll the VPN back. The digest stops a pod restart from upgrading it silently;
+        # Renovate's helm-values manager opens a PR per new digest.
         image:
           repository: qmcgaw/gluetun
-          tag: latest
+          tag: latest@sha256:588669f087afa1c57199bd82dcb9160a141cf1285a3eb8a0baa0d513feca98fa
         env:
           VPN_SERVICE_PROVIDER: mullvad
           VPN_TYPE: wireguard
