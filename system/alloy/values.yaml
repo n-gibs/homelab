@@ -2,6 +2,9 @@
 # re-tailed every container from the start and Loki discarded the replay, live lines too.
 controller:
   type: statefulset
+  # config-reloader is a sidecar; a failing probe would pull Alloy from its Service.
+  extraAnnotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
   replicas: 1
   volumeClaimTemplates:
     - metadata:

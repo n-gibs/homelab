@@ -201,6 +201,9 @@ prometheus-node-exporter:
           replacement: homelab
 
 prometheus:
+  # The operator copies these onto the StatefulSet; config-reloader is a sidecar.
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
   prometheusSpec:
     # Unbounded, a runaway query lets the node OOM killer pick a neighbour (small-request pods
     # score higher) instead of this pod. The limit leaves room for WAL replay at startup, which
@@ -253,6 +256,12 @@ prometheus:
 
 grafana:
   enabled: true
+  # Sidecars carry no readiness probe: a failing one would pull Grafana from its Service.
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
+  # The pod already runs as 472 with fsGroup 472, so the root chown container is redundant.
+  initChownData:
+    enabled: false
   resources:
     requests:
       cpu: 25m
@@ -300,6 +309,8 @@ grafana:
       url: http://loki.loki.svc.cluster.local:3100
 
 alertmanager:
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
   alertmanagerSpec:
     # 7-day peak 14m / 46Mi. Small, but it shipped requestless like the rest, which is how
     # it ended up co-located with Prometheus on the 4-core node.

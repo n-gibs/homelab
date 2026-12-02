@@ -14,13 +14,15 @@ extraArgs:
   - --no-version-check
 
 # The default also ignores *-system, which hides longhorn, monitoring and the
-# gateway. Disabled: what the no-CPU-limit rule, single-replica apps, and
-# upstream images we don't patch (s6 needs a writable root) would always flag.
+# gateway. Disabled: what the no-CPU-limit rule, single-replica apps, upstream
+# images we don't patch (s6 needs a writable root), and readiness-only probes
+# (liveness would restart every app at once on an NFS stall) would always flag.
 audit:
   ignoredNamespaces: [kube-system, kube-node-lease, kube-public]
   disabledChecks:
     - automountServiceAccountToken
     - cpuLimitMissing
+    - livenessProbeMissing
     - missingPDB
     - privilegeEscalation
     - readOnlyRootFs
