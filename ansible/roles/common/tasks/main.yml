@@ -342,6 +342,70 @@
     daemon_reload: true
   become: true
 
+# A hard NFS mount hangs instead of erroring, and nfsd can still accept TCP while it does, so
+# the blackbox probe stays green. The kernel logs the stall from the client side. A recent
+# count, not a last-message state: the kernel does not always log the recovery.
+- name: Install NFS stall exporter
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/nfs-stall-textfile
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      dir=/var/lib/node_exporter/textfile
+      # Reads only the journal, so a stalled mount cannot hang this script.
+      journal="$(journalctl _TRANSPORT=kernel -q -o cat --since=-3min)"
+      tmp="$(mktemp "${dir}/.nfs.XXXXXX")"
+      {
+        echo '# HELP node_nfs_not_responding_messages Kernel nfs server not-responding lines in the last 3 minutes.'
+        echo '# TYPE node_nfs_not_responding_messages gauge'
+        grep -oE 'nfs: server [^ ]+ not responding' <<<"${journal}" \
+          | awk '{print $3}' | sort | uniq -c \
+          | awk '{printf "node_nfs_not_responding_messages{server=\"%s\"} %s\n", $2, $1}' || true
+      } >"${tmp}"
+      chmod 0644 "${tmp}"
+      mv "${tmp}" "${dir}/nfs.prom"
+  become: true
+
+- name: Install NFS stall exporter units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: nfs-stall-textfile.service
+      content: |
+        [Unit]
+        Description=Export recent NFS not-responding kernel messages for node-exporter
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/nfs-stall-textfile
+    - name: nfs-stall-textfile.timer
+      content: |
+        [Unit]
+        Description=Export recent NFS not-responding kernel messages every minute
+
+        [Timer]
+        OnBootSec=1min
+        OnUnitActiveSec=1min
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Enable NFS stall exporter timer
+  ansible.builtin.systemd_service:
+    name: nfs-stall-textfile.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  # Check mode never writes the unit, so the lookup fails there and stops the play.
+  ignore_errors: "{{ ansible_check_mode }}"
+
 # The default max_user_instances=128 is charged per-UID and every containerd-shim holds 2,
 # so a dense node runs the whole UID out of inotify fds. Not a leak: the only growth term
 # is pod count, which kubelet caps. See ansible/README.md.
