@@ -1,8 +1,9 @@
 controllers:
   main:
-    # gluetun needs NET_ADMIN for its firewall.
+    # gluetun needs NET_ADMIN for its firewall. No probe on gluetun: its health server can't see
+    # the tunnel, so a readiness probe would only ever pass.
     annotations:
-      radarhq.io/ignore-checks: dangerousCapabilities
+      radarhq.io/ignore-checks: dangerousCapabilities,readinessProbeMissing
     initContainers:
       fix-perms:
         # renovate: datasource=docker depName=busybox
