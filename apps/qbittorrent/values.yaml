@@ -21,7 +21,7 @@ controllers:
         # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)_v[\d.]+-ls(?<build>\d+)$
         image:
           repository: lscr.io/linuxserver/qbittorrent
-          tag: 5.3.1_v2.1.3-ls490
+          tag: 5.3.1_v2.1.3-ls491
         env:
           PUID: "1000"
           PGID: "1000"
@@ -54,7 +54,7 @@ controllers:
         # Renovate's helm-values manager opens a PR per new digest.
         image:
           repository: qmcgaw/gluetun
-          tag: latest@sha256:588669f087afa1c57199bd82dcb9160a141cf1285a3eb8a0baa0d513feca98fa
+          tag: latest@sha256:0bf60e9da348609bff2c7d01a83964f2b1e9f1a1aa9facb9a3c994b6c1b05673
         env:
           VPN_SERVICE_PROVIDER: mullvad
           VPN_TYPE: wireguard
