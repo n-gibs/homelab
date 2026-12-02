@@ -343,8 +343,7 @@
   become: true
 
 # A hard NFS mount hangs instead of erroring, and nfsd can still accept TCP while it does, so
-# the blackbox probe stays green. The kernel logs the stall from the client side. A recent
-# count, not a last-message state: the kernel does not always log the recovery.
+# the blackbox probe stays green. The kernel logs the stall from the client side.
 - name: Install NFS stall exporter
   ansible.builtin.copy:
     dest: /usr/local/sbin/nfs-stall-textfile
@@ -353,16 +352,19 @@
       #!/usr/bin/env bash
       set -euo pipefail
       dir=/var/lib/node_exporter/textfile
-      # Reads only the journal, so a stalled mount cannot hang this script.
-      journal="$(journalctl -k -q -o cat --since=-3min)"
       tmp="$(mktemp "${dir}/.nfs.XXXXXX")"
       {
-        echo '# HELP node_nfs_not_responding_messages Kernel nfs server not-responding lines in the last 3 minutes.'
-        echo '# TYPE node_nfs_not_responding_messages gauge'
-        grep -oE 'nfs: server [^ ]+ not responding' <<<"${journal}" \
-          | awk '{print $3}' | sort | uniq -c \
-          | awk '{printf "node_nfs_not_responding_messages{server=\"%s\"} %s\n", $2, $1}' \
-          || [[ $? -eq 1 ]]  # grep's no-match; any other failure aborts and the feed goes stale
+        echo '# HELP node_nfs_not_responding_messages_total Kernel nfs server not-responding lines this boot.'
+        echo '# TYPE node_nfs_not_responding_messages_total counter'
+        # Reads the journal and /proc/mounts, never a mount, so a stall cannot hang it. Mounted
+        # servers start at 0 because increase() ignores the first sample of a new series.
+        journalctl -k -b 0 -q -o cat | awk '
+          FNR == NR { if ($3 ~ /^nfs/) { split($1, m, ":"); n[m[1]] += 0 }; next }
+          match($0, /nfs: server [^ ]+ not responding/) {
+            split(substr($0, RSTART, RLENGTH), f, " "); n[f[3]]++
+          }
+          END { for (s in n) printf "node_nfs_not_responding_messages_total{server=\"%s\"} %d\n", s, n[s] }
+        ' /proc/mounts -
       } >"${tmp}"
       chmod 0644 "${tmp}"
       mv "${tmp}" "${dir}/nfs.prom"
@@ -377,7 +379,7 @@
     - name: nfs-stall-textfile.service
       content: |
         [Unit]
-        Description=Export recent NFS not-responding kernel messages for node-exporter
+        Description=Export NFS not-responding kernel message counts for node-exporter
 
         [Service]
         Type=oneshot
@@ -385,11 +387,11 @@
     - name: nfs-stall-textfile.timer
       content: |
         [Unit]
-        Description=Export recent NFS not-responding kernel messages every minute
+        Description=Export NFS not-responding kernel message counts every 2 minutes
 
         [Timer]
         OnBootSec=1min
-        OnUnitActiveSec=1min
+        OnUnitActiveSec=2min
 
         [Install]
         WantedBy=timers.target

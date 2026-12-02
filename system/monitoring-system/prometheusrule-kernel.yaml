@@ -55,36 +55,37 @@ spec:
               and the --collector.textfile.directory flag in
               system/monitoring-system/values.yaml.
 
-        # No `for:`: the kernel only logs after a request has hung for minutes. A quiet stall
-        # repeats the line every ~180s (timeo × (retrans+1)), the length of the feed's window,
-        # so some runs count 0 mid-stall; keep_firing_for bridges those gaps.
+        # No `for:`: the kernel only logs after a request has hung for minutes. 10m spans
+        # several repeats of a quiet stall's line, so the alert holds for the whole stall.
         - alert: NFSClientStalled
           expr: |
-            max by (instance, server) (node_nfs_not_responding_messages)
+            increase(node_nfs_not_responding_messages_total[10m])
               * on (instance) group_left (nodename) node_uname_info{job="node-exporter"}
               > 0
-          keep_firing_for: 5m
           labels:
             severity: critical
           annotations:
             summary: NFS server {{ $labels.server }} is not responding to {{ $labels.nodename }}
             description: >-
-              The kernel on {{ $labels.nodename }} logged {{ $value }} "nfs: server
-              {{ $labels.server }} not responding" lines in 3 minutes. The mounts are hard,
-              so every app reading from that server is blocked, not erroring, and restarting
-              pods will not help. If NFSServerUnreachable fires too (it waits 3 minutes, so
-              give it that long), the NAS is down. If it stays quiet, nfsd still accepts
-              connections but I/O is hung: check the pool and disks in the TrueNAS UI. A server
-              other than 192.168.30.144 is a stale mount to a retired export: find the pod with
-              `grep <server> /proc/mounts` on the node. If this never clears, check
-              NFSStallFeedMissing: a stopped timer leaves the last count in place.
+              The kernel on {{ $labels.nodename }} logged about {{ $value | humanize }} "nfs:
+              server {{ $labels.server }} not responding" lines in 10 minutes. The mounts are
+              hard, so every app reading from that server is blocked, not erroring, and
+              restarting pods will not help. If NFSServerUnreachable follows within a few
+              minutes, the NAS is down. If it stays quiet, nfsd still accepts connections but
+              I/O is hung: check the pool and disks in the TrueNAS UI. A server other than
+              192.168.30.144 is a stale mount to a retired export: find the pod with
+              `grep <server> /proc/mounts` on the node.
 
+        # mtime alone misses a file node-exporter rejected, which is still freshly written.
         - alert: NFSStallFeedMissing
           expr: |
             (node_uname_info{job="node-exporter"} unless on (instance) node_textfile_mtime_seconds{file=~".*nfs\\.prom"})
               or on (instance)
             (
-              (time() - node_textfile_mtime_seconds{file=~".*nfs\\.prom"} > 300)
+              (
+                (time() - node_textfile_mtime_seconds{file=~".*nfs\\.prom"} > 600)
+                  or on (instance) (node_textfile_scrape_error{job="node-exporter"} == 1)
+              )
                 * on (instance) group_left (nodename) node_uname_info
             )
           for: 15m
@@ -93,9 +94,9 @@ spec:
           annotations:
             summary: NFS stall feed missing or stale on {{ $labels.nodename }}
             description: >-
-              nfs.prom is missing on {{ $labels.nodename }}, or hasn't been rewritten in over
-              5 minutes, so NFSClientStalled cannot fire there. Check
-              `systemctl status nfs-stall-textfile` on the node.
+              nfs.prom on {{ $labels.nodename }} is missing, hasn't been rewritten in over 10
+              minutes, or node-exporter rejected a textfile there, so NFSClientStalled cannot
+              fire. Check `systemctl status nfs-stall-textfile` and the node-exporter log.
 
         # Our containerd profile overrides containerd's own for as long as it's loaded, so a
         # k3s upgrade must re-check it against the new template. Keep it even once
