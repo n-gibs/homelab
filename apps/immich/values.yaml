@@ -56,14 +56,12 @@ machine-learning:
   enabled: true
   controllers:
     main:
-      # The cache volume is RWO; a rolling update would wait on the old pod's attachment.
-      strategy: Recreate
+      # The image sets no USER; everything it writes lives under the /cache emptyDir.
       pod:
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
           runAsGroup: 1000
-          fsGroup: 1000
       containers:
         main:
           resources:
@@ -73,10 +71,10 @@ machine-learning:
             limits:
               # Memory only, for the same VPA ratio reason as the server.
               memory: 3Gi
+  # Models re-download from Hugging Face (~1 GB) whenever the pod is recreated.
   persistence:
     cache:
-      type: persistentVolumeClaim
-      existingClaim: immich-ml-cache
+      sizeLimit: 3Gi
 
 server:
   enabled: true
