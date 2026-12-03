@@ -16,12 +16,20 @@ configs:
         sonarr:
           base_url: http://sonarr.sonarr.svc.cluster.local:8989
           api_key: !env_var SONARR_API_KEY
+          # Every profile a series uses must be listed, or BR-DISK scores 0 there.
           quality_profiles:
             - name: Any
               reset_unmatched_scores:
                 enabled: true
               min_format_score: 0
-              score_set: default
+            - name: HD+4K
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
+            - name: HD-1080p
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
           # Full-disc images can't be imported, so the grab fails and leaves its RARs and ISO
           # behind. -10000 against min_format_score 0 rejects them outright.
           custom_formats:
@@ -29,6 +37,8 @@ configs:
                 - 85c61753df5da1fb2aab6f2a47426b09 # BR-DISK
               assign_scores_to:
                 - name: Any
+                - name: HD+4K
+                - name: HD-1080p
 
       radarr:
         radarr:
@@ -39,12 +49,21 @@ configs:
               reset_unmatched_scores:
                 enabled: true
               min_format_score: 0
-              score_set: default
+            - name: HD-1080p
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
+            - name: Ultra-HD
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
           custom_formats:
             - trash_ids:
                 - ed38b889b31be83fda192888e2286d83 # BR-DISK
               assign_scores_to:
                 - name: Any
+                - name: HD-1080p
+                - name: Ultra-HD
 
 settings:
   content: |
