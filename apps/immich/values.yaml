@@ -61,6 +61,12 @@ server:
     main:
       containers:
         main:
+          # The image's node user. The NFS library was re-owned to 1000:1000 by hand, since
+          # fsGroup does not apply to NFS; a root pod can undo it with chown -R 0:0.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           resources:
             requests:
               cpu: 50m
