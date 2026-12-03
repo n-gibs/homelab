@@ -220,5 +220,5 @@ httpRoute:
     gethomepage.dev/widget.type: "nextcloud"
     gethomepage.dev/widget.url: "http://nextcloud.nextcloud.svc.cluster.local:8080"
     # No tpl escaping here: the official chart writes annotations verbatim, unlike
-    # app-template, which is what Jellyfin and the arrs need the extra braces for.
+    # app-template, which is what the arrs need the extra braces for.
     gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_NEXTCLOUD_TOKEN}}"

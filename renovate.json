@@ -61,6 +61,12 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "Jellyfin's official chart stamps helm.sh/chart into the pod template, so any chart bump restarts the pod, and Recreate cuts every active stream. Image patches still automerge.",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["apps/jellyfin/app.yaml"],
+      "automerge": false
+    },
+    {
       "description": "A k3s minor bump has to wait for Cilium to support that Kubernetes minor, so without this every patch release sits behind a minor PR that can't merge yet. Even a patch means rolling every node, so none of them automerge.",
       "matchDepNames": ["k3s-io/k3s"],
       "separateMinorPatch": true,
