@@ -1,3 +1,8 @@
+# renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
+image:
+  repository: ghcr.io/recyclarr/recyclarr
+  tag: 9.0.0
+
 apiKey:
   existingSecret: recyclarr-api-keys
   existingSecretKey: RECYCLARR_API_KEY
