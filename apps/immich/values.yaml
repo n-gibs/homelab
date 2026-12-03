@@ -53,7 +53,28 @@ valkey:
               memory: 256Mi
 
 machine-learning:
-  enabled: false
+  enabled: true
+  controllers:
+    main:
+      # The image sets no USER; everything it writes lives under the /cache emptyDir.
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+      containers:
+        main:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              # Memory only, for the same VPA ratio reason as the server.
+              memory: 3Gi
+  # Models re-download from Hugging Face (~1 GB) whenever the pod is recreated.
+  persistence:
+    cache:
+      sizeLimit: 3Gi
 
 server:
   enabled: true
