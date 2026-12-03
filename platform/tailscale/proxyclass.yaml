@@ -1,0 +1,29 @@
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: homelab-subnet
+spec:
+  statefulSet:
+    # The operator creates the router StatefulSet, privileged for subnet routing. These
+    # land on its metadata only; pod.annotations would change the template and restart it.
+    annotations:
+      radarhq.io/ignore-checks: privileged,gitops-unmanaged-workload,missingTopologySpread,runAsRoot
+    pod:
+      # The operator sets no affinity, so both router replicas could share a node and
+      # fail together. Required, not preferred: with 2 replicas on 3 nodes it always fits.
+      # Radar only counts topologySpreadConstraints, hence missingTopologySpread above.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  tailscale.com/parent-resource: homelab-subnet
+                  tailscale.com/parent-resource-type: connector
+      tailscaleContainer:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi

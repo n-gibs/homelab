@@ -13,9 +13,11 @@ controllers:
         # renovate: datasource=docker depName=vaultwarden/server
         image:
           repository: vaultwarden/server
-          tag: 1.37.4
+          tag: 1.37.5
         env:
           DOMAIN: "https://vault.nik-homelab.dev"
+          # Non-root cannot bind 80; the Service keeps port 80 so the route is unchanged.
+          ROCKET_PORT: "8080"
           WEBSOCKET_ENABLED: "true"
           # Multi-account: invite-only (no open registration).
           # Admin adds users via /admin panel (no SMTP = no email invites yet).
@@ -36,6 +38,11 @@ controllers:
               secretKeyRef:
                 name: vaultwarden-admin-token
                 key: token
+        # /data on the NAS was re-owned to 1000:1000 by hand; fsGroup does not apply to NFS.
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
         resources:
           requests:
             cpu: 50m
@@ -44,6 +51,17 @@ controllers:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
             # shrinking request drags the limit down with it and throttles the container.
             memory: 256Mi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /alive
+            port: 8080
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:
@@ -51,6 +69,7 @@ service:
     ports:
       http:
         port: 80
+        targetPort: 8080
 
 route:
   main:

@@ -5,14 +5,14 @@
 | Node | Hardware | CPU | RAM | Storage | Role |
 |------|----------|-----|-----|---------|------|
 | worker-00 | HP ProDesk Mini G4 | i3-8100T (8th gen, 4C/4T) | 16GB | 128GB NVMe | k3s server + worker (schedulable) |
-| worker-01 | HP ProDesk Mini G9 | i5-12500T (12th gen, 6C/12T) | 24GB | 512GB NVMe | k3s server + worker, media workloads (`homelab.io/media=true`), preferred ingress announcer (`homelab.io/ingress=true`), no taint |
+| worker-01 | HP ProDesk Mini G9 | i5-12500T (12th gen, 6C/12T) | 24GB | 512GB NVMe | k3s server + worker, Jellyfin (`homelab.io/media=true`), preferred ingress announcer (`homelab.io/ingress=true`), no taint |
 | worker-02 | HP ProDesk Mini G6 | i5-10500T (10th gen, 6C/12T) | 16GB | 256GB NVMe | k3s server + worker (schedulable), failover ingress announcer (`homelab.io/ingress=true`) |
 
 worker-01 is the largest node on every axis; worker-00 is the smallest (4 cores, no HT) and hits
 scheduling pressure first.
 
 All 3 nodes are k3s server+worker (HA etcd control plane) and all 3 are normal scheduling
-candidates. G9 (worker-01) carries a `homelab.io/media=true` label so media apps select it;
+candidates. G9 (worker-01) carries a `homelab.io/media=true` label that only Jellyfin selects;
 it has no taint, so generic workloads use its spare capacity too. See
 `docs/archive/g6-migration.md` for the original migration plan.
 
@@ -39,6 +39,7 @@ system/         # low-level cluster infrastructure (cilium, cert-manager, nfs-pr
 bootstrap/      # one-time helmfile bootstrap (Cilium, ArgoCD, root ApplicationSet)
 ansible/        # node provisioning (Ubuntu install, k3s setup)
 config/         # sealed secrets that live outside app dirs (cert-manager cloudflare token)
+opnsense/       # metrics script the firewall runs for Prometheus; the box itself is not managed here
 ```
 
 ArgoCD sync waves: `system` (wave 1) → `platform` (wave 2) → `apps` (wave 3)
@@ -158,22 +159,8 @@ NFS path layout on the NAS, as the pods see it under `/data`:
 - `/data/media/tv` — Sonarr managed library
 - `/data/media/movies` — Radarr managed library
 
-Media apps pin to G9 with a nodeSelector on its label. No toleration is needed — worker-01
-carries no taint:
-```yaml
-controllers:
-  main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-```
-
-worker-01 used to carry a `homelab.io/media=true:PreferNoSchedule` taint as well. It was
-removed on 2026-07-31: a taint only repels, and the nodeSelector above is what actually
-attracts media, so all the taint did was keep the highest-RAM node in the cluster (22.6G vs
-14.9G on worker-02) idle while worker-02 filled to 58% memory. Existing media apps still
-carry a matching `tolerations:` block; it is now a harmless no-op, so don't copy it into new
-apps and feel free to drop it when touching one for another reason.
+Only Jellyfin pins to G9 with a nodeSelector on `homelab.io/media` (hardware transcoding).
+Every other media app mounts the NAS from any node, so don't copy the pin into new apps.
 
 ## Media Stack — qBittorrent / Gluetun VPN
 
@@ -195,7 +182,7 @@ client IP preservation is a placement property, and `externalTrafficPolicy: Loca
 node-local proxy is what keeps the forward from crossing a node and being SNATed.
 
 It is a **separate label from `homelab.io/media`** on purpose — don't widen media to a
-second node, those apps need worker-01's local disk.
+second node, Jellyfin needs worker-01's iGPU.
 
 Labels come from `--node-label` in `ansible/host_vars/`, which kubelet applies **at
 registration only**, so it won't label an existing node on a k3s restart. `kubectl label

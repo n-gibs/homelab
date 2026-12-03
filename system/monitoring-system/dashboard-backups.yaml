@@ -34,7 +34,7 @@ data:
           "id": 1,
           "type": "table",
           "title": "Hours since last CronJob run",
-          "description": "Time since kube-state-metrics last saw this CronJob get scheduled, regardless of whether that run succeeded. Thresholds borrow CronJobNotSucceeding's 24h/26h window in prometheusrule-backups.yaml even though that alert keys on last_successful_time, not this panel's last_schedule_time — see the header comment for why CronJobOverdue's own 1h window would misfire here.",
+          "description": "Time since kube-state-metrics last saw this CronJob get scheduled, regardless of whether that run succeeded. Thresholds borrow CronJobNotSucceeding's 24h/26h window in prometheusrule-backups.yaml even though that alert keys on last_successful_time, not this panel's last_schedule_time — see the header comment for why CronJobOverdue's own 1h window would misfire here. Excludes the weekly longhorn-system/weekly-trim, which would sit red six days in seven against a daily window.",
           "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "fieldConfig": {
@@ -57,7 +57,7 @@ data:
             {
               "refId": "A",
               "datasource": { "type": "prometheus", "uid": "${datasource}" },
-              "expr": "(time() - kube_cronjob_status_last_schedule_time) / 3600",
+              "expr": "(time() - kube_cronjob_status_last_schedule_time{cronjob!=\"weekly-trim\"}) / 3600",
               "format": "table",
               "instant": true
             }

@@ -31,6 +31,29 @@
     state: absent
   become: true
 
+- name: Create kubelet drop-in config directory
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+    state: directory
+    mode: "0700"
+  become: true
+
+# Longhorn counts root-reserved blocks as free and kubelet does not, so Longhorn's 25% floor
+# is kubelet usage ~80%: the default 85 starts GC after scheduling has already stopped.
+# The age limit clears superseded images on nodes that never reach the threshold.
+# Read at kubelet start only. See ansible/README.md.
+- name: Garbage-collect images before Longhorn's disk floor
+  ansible.builtin.copy:
+    dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/50-image-gc.conf
+    content: |
+      apiVersion: kubelet.config.k8s.io/v1beta1
+      kind: KubeletConfiguration
+      imageGCHighThresholdPercent: 70
+      imageGCLowThresholdPercent: 65
+      imageMaximumGCAge: 168h
+    mode: "0600"
+  become: true
+
 - name: Create k3s systemd override directory
   ansible.builtin.file:
     path: /etc/systemd/system/k3s.service.d
@@ -49,6 +72,86 @@
       [Service]
       ExecStartPre=/bin/sh -c '[ -S /var/run/cilium/cilium.sock ] || rm -f /etc/cni/net.d/05-cilium.conflist'
     mode: "0644"
+  become: true
+  notify: Reload systemd
+
+# kube-dns, its ConfigMap and RBAC come from this addon and back coredns-ha, so --disable
+# would delete them. .skip only stops k3s re-applying it; the guard lets a from-scratch
+# cluster create them on first boot. See system/coredns/coredns-ha.yaml.
+- name: Check for the k3s CoreDNS addon manifest
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/manifests/coredns.yaml
+  register: common_k3s_coredns_manifest
+  become: true
+
+- name: Stop k3s re-applying its CoreDNS addon
+  ansible.builtin.copy:
+    dest: /var/lib/rancher/k3s/server/manifests/coredns.yaml.skip
+    content: ""
+    mode: "0644"
+  become: true
+  when: common_k3s_coredns_manifest.stat.exists
+
+# containerd's v2.3.7 default profile plus stacked peers, which Ubuntu 7.0 kernels give
+# container processes (containerd#14485). Upstream #14487 adds only //&unconfined, so keep
+# this: a host profile that attaches by path (chromium) stacks in front and needs its own peer.
+# containerd skips its own profile when one of this name is loaded.
+- name: Install containerd AppArmor profile that allows stacked peers
+  ansible.builtin.copy:
+    dest: /etc/apparmor.d/cri-containerd.apparmor.d
+    content: |
+      # Managed by Ansible (roles/common).
+      abi <abi/3.0>,
+      #include <tunables/global>
+
+      profile cri-containerd.apparmor.d flags=(attach_disconnected,mediate_deleted) {
+        #include <abstractions/base>
+
+        network,
+        capability,
+        file,
+        umount,
+        signal (receive) peer=unconfined,
+        signal (receive) peer=runc,
+        signal (receive) peer=crun,
+        signal (send,receive) peer=cri-containerd.apparmor.d,
+        signal (send,receive) peer=cri-containerd.apparmor.d//&unconfined,
+        signal (send,receive) peer=chromium//&cri-containerd.apparmor.d,
+
+        deny @{PROC}/* w,
+        deny @{PROC}/{[^1-9/],[^1-9/][^0-9/],[^1-9s/][^0-9y/][^0-9s/],[^1-9/][^0-9/][^0-9/][^0-9/]*}/** w,
+        deny @{PROC}/sys/[^k]** w,
+        deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,
+        deny @{PROC}/sysrq-trigger rwklx,
+        deny @{PROC}/kcore rwklx,
+
+        deny mount,
+
+        deny /sys/[^f]*/** wklx,
+        deny /sys/f[^s]*/** wklx,
+        deny /sys/fs/[^c]*/** wklx,
+        deny /sys/fs/c[^g]*/** wklx,
+        deny /sys/fs/cg[^r]*/** wklx,
+        deny /sys/firmware/** rwklx,
+        deny /sys/devices/virtual/powercap/** rwklx,
+        deny /sys/kernel/security/** rwklx,
+
+        ptrace (trace,tracedby,read,readby) peer=cri-containerd.apparmor.d,
+        ptrace (trace,tracedby,read,readby) peer=cri-containerd.apparmor.d//&unconfined,
+        ptrace (trace,tracedby,read,readby) peer=chromium//&cri-containerd.apparmor.d,
+      }
+    mode: "0644"
+    validate: apparmor_parser --skip-kernel-load %s
+  become: true
+  notify: Reload containerd AppArmor profile
+
+# No ordering drop-in needed: apparmor.service runs Before=sysinit.target, which k3s's
+# default dependencies already wait for.
+# shortcut: one-off removal of an earlier redundant drop-in; delete once every node has run it.
+- name: Remove the redundant k3s AppArmor ordering drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d/apparmor-order.conf
+    state: absent
   become: true
   notify: Reload systemd
 
@@ -172,6 +275,140 @@
     - fail2ban
   become: true
 
+# Kernel 7.0.0-43 made AppArmor deny signals between processes in one container, which
+# wedged every Postgres. Only the kernel log shows it, so export a count for node-exporter.
+- name: Create node-exporter textfile directory
+  ansible.builtin.file:
+    path: /var/lib/node_exporter/textfile
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Install AppArmor signal-denial exporter
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/apparmor-denials-textfile
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      dir=/var/lib/node_exporter/textfile
+      journal="$(journalctl -k -b 0 -q -o cat)"
+      # grep -c exits 1 on zero matches, the healthy case.
+      count="$(grep -c -F 'apparmor="DENIED" operation="signal"' <<<"${journal}" || true)"
+      tmp="$(mktemp "${dir}/.apparmor.XXXXXX")"
+      {
+        echo '# HELP node_apparmor_signal_denials_total AppArmor signal denials in the kernel log this boot.'
+        echo '# TYPE node_apparmor_signal_denials_total counter'
+        echo "node_apparmor_signal_denials_total ${count}"
+      } >"${tmp}"
+      chmod 0644 "${tmp}"
+      mv "${tmp}" "${dir}/apparmor.prom"
+  become: true
+
+- name: Install AppArmor signal-denial exporter units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: apparmor-denials-textfile.service
+      content: |
+        [Unit]
+        Description=Export AppArmor signal-denial count for node-exporter
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/apparmor-denials-textfile
+    - name: apparmor-denials-textfile.timer
+      content: |
+        [Unit]
+        Description=Export AppArmor signal-denial count every 2 minutes
+
+        [Timer]
+        OnBootSec=1min
+        OnUnitActiveSec=2min
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Enable AppArmor signal-denial exporter timer
+  ansible.builtin.systemd_service:
+    name: apparmor-denials-textfile.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+# A hard NFS mount hangs instead of erroring, and nfsd can still accept TCP while it does, so
+# the blackbox probe stays green. The kernel logs the stall from the client side.
+- name: Install NFS stall exporter
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/nfs-stall-textfile
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      dir=/var/lib/node_exporter/textfile
+      tmp="$(mktemp "${dir}/.nfs.XXXXXX")"
+      {
+        echo '# HELP node_nfs_not_responding_messages_total Kernel nfs server not-responding lines this boot.'
+        echo '# TYPE node_nfs_not_responding_messages_total counter'
+        # Reads the journal and /proc/mounts, never a mount, so a stall cannot hang it. Mounted
+        # servers start at 0 because increase() ignores the first sample of a new series.
+        journalctl -k -b 0 -q -o cat | awk '
+          FNR == NR { if ($3 ~ /^nfs/) { split($1, m, ":"); n[m[1]] += 0 }; next }
+          match($0, /nfs: server [^ ]+ not responding/) {
+            split(substr($0, RSTART, RLENGTH), f, " "); n[f[3]]++
+          }
+          END { for (s in n) printf "node_nfs_not_responding_messages_total{server=\"%s\"} %d\n", s, n[s] }
+        ' /proc/mounts -
+      } >"${tmp}"
+      chmod 0644 "${tmp}"
+      mv "${tmp}" "${dir}/nfs.prom"
+  become: true
+
+- name: Install NFS stall exporter units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: nfs-stall-textfile.service
+      content: |
+        [Unit]
+        Description=Export NFS not-responding kernel message counts for node-exporter
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/nfs-stall-textfile
+    - name: nfs-stall-textfile.timer
+      content: |
+        [Unit]
+        Description=Export NFS not-responding kernel message counts every 2 minutes
+
+        [Timer]
+        OnBootSec=1min
+        OnUnitActiveSec=2min
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Enable NFS stall exporter timer
+  ansible.builtin.systemd_service:
+    name: nfs-stall-textfile.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  # Check mode never writes the unit, so the lookup fails there and stops the play.
+  ignore_errors: "{{ ansible_check_mode }}"
+
 # The default max_user_instances=128 is charged per-UID and every containerd-shim holds 2,
 # so a dense node runs the whole UID out of inotify fds. Not a leak: the only growth term
 # is pod count, which kubelet caps. See ansible/README.md.
@@ -209,6 +446,57 @@
     mode: "0644"
   become: true
   notify: Update grub
+
+# Fail before update-grub: a pin to an absent kernel silently falls back to entry 0.
+- name: Check the pinned kernel is installed
+  ansible.builtin.stat:
+    path: "/boot/vmlinuz-{{ kernel_pin }}"
+  register: kernel_pin_image
+  when: kernel_pin | length > 0
+  failed_when: not kernel_pin_image.stat.exists
+
+# Menu titles, not IDs: the IDs embed each node's root filesystem UUID.
+- name: Pin the default boot kernel
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/98-kernel-pin.cfg
+    content: |
+      # Managed by Ansible (roles/common). Set kernel_pin in defaults, empty to unpin.
+      GRUB_DEFAULT="Advanced options for Ubuntu>Ubuntu, with Linux {{ kernel_pin }}"
+    mode: "0644"
+  when: kernel_pin | length > 0
+  become: true
+  notify: Update grub
+
+- name: Unpin the default boot kernel
+  ansible.builtin.file:
+    path: /etc/default/grub.d/98-kernel-pin.cfg
+    state: absent
+  when: kernel_pin | length == 0
+  become: true
+  notify: Update grub
+
+# grub.cfg must be current before the sentinel below lets kured reboot.
+- name: Apply grub changes before requesting a reboot
+  ansible.builtin.meta: flush_handlers
+
+# Same sort grub uses for entry 0.
+- name: Read the newest installed kernel
+  ansible.builtin.shell: set -o pipefail; linux-version list | linux-version sort --reverse | head -1
+  args:
+    executable: /bin/bash
+  register: newest_kernel
+  changed_when: false
+  check_mode: false
+
+# kured reboots only on this file, and it lives on tmpfs: a node that rebooted while
+# pinned loses it and stays on the old kernel until another kernel package lands.
+- name: Ask kured to reboot into the target kernel
+  ansible.builtin.file:
+    path: /var/run/reboot-required
+    state: touch
+    mode: "0644"
+  when: ansible_kernel != (kernel_pin if kernel_pin | length > 0 else newest_kernel.stdout)
+  become: true
 
 - name: Configure unattended-upgrades
   ansible.builtin.copy:
@@ -311,6 +599,7 @@
   loop:
     - "4240"      # cilium-health host probes
     - "4244"      # hubble peer: relay dials every agent's node IP, not a service VIP
+    - "4245"      # hubble-relay: hostNetwork, so its Service backend is a node IP (Radar)
     - "9962"      # cilium-agent metrics
     - "9963"      # cilium-operator metrics
     - "9965"      # hubble metrics

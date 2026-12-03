@@ -1,0 +1,10 @@
+# Exists only to carry the Radar annotation: the chart cannot annotate its Deployment. Root is
+# real: it mkdirs under the export root, which is 0755 and owned by nobody, so only root can.
+# Prune/Delete=false keep a removed file from taking the namespace with it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nfs-provisioner
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    radarhq.io/ignore-checks: runAsRoot

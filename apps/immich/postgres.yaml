@@ -30,11 +30,6 @@ spec:
   # permanently, so "required" adds no constraint local-path has not already imposed.
   affinity:
     podAntiAffinityType: required
-    tolerations:
-      - key: homelab.io/media
-        operator: Equal
-        value: "true"
-        effect: PreferNoSchedule
 
   resources:
     requests:

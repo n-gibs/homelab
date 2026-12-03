@@ -1,13 +1,10 @@
 controllers:
   main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
+    # gluetun needs NET_ADMIN for its firewall. No probe on gluetun: its health server can't see
+    # the tunnel, so a readiness probe would only ever pass.
+    # Root: gluetun configures the firewall, fix-perms chowns the NFS dirs, s6 drops to PUID.
+    annotations:
+      radarhq.io/ignore-checks: dangerousCapabilities,readinessProbeMissing,runAsRoot
     initContainers:
       fix-perms:
         # renovate: datasource=docker depName=busybox
@@ -22,10 +19,10 @@ controllers:
           runAsUser: 0
     containers:
       app:
-        # renovate: datasource=docker depName=ghcr.io/linuxserver/qbittorrent versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)_v[\d.]+-ls(?<build>\d+)$
+        # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)_v[\d.]+-ls(?<build>\d+)$
         image:
           repository: lscr.io/linuxserver/qbittorrent
-          tag: 5.3.0_v2.1.2-ls484
+          tag: 5.3.1_v2.1.3-ls491
         env:
           PUID: "1000"
           PGID: "1000"
@@ -41,13 +38,24 @@ controllers:
             memory: 4Gi
           # No cpu limit: VPA preserves the request:limit ratio, so the 200m:2 declared
           # here became a 50m:500m pod -- a quarter of the intended ceiling.
+        probes:
+          # TCP on an explicit port: WebUI auth lives in mutable app config, and the
+          # primary service port is not reliably the WebUI. No liveness: NFS stalls.
+          readiness:
+            enabled: true
+            type: TCP
+            port: 8080
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
       gluetun:
-        # Deliberately unpinned, unlike every other image here: gluetun's `latest` is a rolling
-        # build off master and its newest release tag lags it, so pinning would roll the VPN
-        # container back rather than be a no-op. No renovate comment, so Renovate ignores it.
+        # `latest` is a rolling build off master and the newest release tag lags it, so a version
+        # pin would roll the VPN back. The digest stops a pod restart from upgrading it silently;
+        # Renovate's helm-values manager opens a PR per new digest.
         image:
           repository: qmcgaw/gluetun
-          tag: latest
+          tag: latest@sha256:2007375f8f39570976b89a1ee26ab5aae54d66d3d847defbe0cc04011a5caff0
         env:
           VPN_SERVICE_PROVIDER: mullvad
           VPN_TYPE: wireguard

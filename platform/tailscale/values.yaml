@@ -3,6 +3,21 @@ oauth:
   clientSecret: "" # TODO: set via ExternalSecret or patch
 
 operatorConfig:
+  # State lives in the operator Secret; tsnet only writes logs under $HOME/.config, and an
+  # unlisted UID gets HOME=/, which it cannot write.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+  extraEnv:
+    - name: HOME
+      value: /tmp
+  resources:
+    requests:
+      cpu: 15m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
   hostname: homelab-operator
   defaultTags:
     - "tag:homelab"

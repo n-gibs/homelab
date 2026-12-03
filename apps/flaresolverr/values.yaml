@@ -9,6 +9,11 @@ controllers:
         env:
           TZ: America/Los_Angeles
           LOG_LEVEL: info
+        # The image already runs as this user; declaring it lets the kubelet enforce it.
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
         resources:
           requests:
             cpu: 500m
@@ -19,6 +24,17 @@ controllers:
             # exactly the burst-for-a-second workload a ceiling ruins. Same reasoning as the
             # namespace LimitRange.
             memory: 1Gi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /health
+            port: 8191
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:

@@ -1,16 +1,9 @@
 controllers:
   main:
-    # local-path is ReadWriteOnce and node-pinned, and two Navidromes must never open
+    # The config volume is longhorn (RWO), and two Navidromes must never open
     # the same SQLite database: the old pod has to be gone before the new one starts.
     strategy: Recreate
     pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -19,7 +12,7 @@ controllers:
       app:
         image:
           repository: deluan/navidrome
-          tag: "0.64.2"
+          tag: "0.65.0"
         env:
           ND_MUSICFOLDER: /data/media/music
           ND_DATAFOLDER: /config
@@ -46,6 +39,17 @@ controllers:
             memory: 128Mi
           limits:
             memory: 256Mi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /ping
+            port: 4533
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:

@@ -1,25 +1,56 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "customManagers:githubActionsVersions"
   ],
-  "timezone": "America/Los_Angeles",
-  "schedule": ["every weekend"],
   "labels": ["dependencies"],
-  "description": "Default prHourlyLimit of 2 starves the queue: only the four weekend cron runs can open PRs, so majors (sorted last) never win a slot. prConcurrentLimit is uncapped because updates are grouped per app directory, which already bounds open PRs at roughly one per app.",
+  "description": "No schedule: the CronJob in platform/renovate is the schedule, and every run may open PRs. Default prHourlyLimit of 2 starves the queue, so majors (sorted last) never win a slot. prConcurrentLimit is uncapped because updates are grouped per app directory, which already bounds open PRs at roughly one per app.",
   "prHourlyLimit": 6,
   "prConcurrentLimit": 0,
+  "kubernetes": {
+    "managerFilePatterns": ["/^system/coredns/.+\\.yaml$/"]
+  },
   "packageRules": [
     {
-      "matchManagers": ["ansible-galaxy"],
-      "groupName": "ansible dependencies",
-      "automerge": false
+      "description": "linuxserver images pull from lscr.io but are tracked through a # renovate: comment naming their ghcr.io twin. helm-values also extracts the lscr.io repository, a second lookup of the same tags that ends on ghcr.io's rate limit anyway.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["lscr.io/**"],
+      "enabled": false
+    },
+    {
+      "description": "These images are tracked by GitHub release, which upstream publishes before the image is pushed. Waiting keeps a PR from pointing at a tag that does not exist yet.",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["linuxserver/docker-*", "immich-app/immich"],
+      "minimumReleaseAge": "3 hours"
     },
     {
       "description": "One PR per app directory, so a chart bump and the image bump it pairs with land together. This also keeps Nextcloud, which cannot skip majors, out of any batch.",
       "matchManagers": ["custom.regex", "helm-values"],
       "matchFileNames": ["**/app.yaml", "**/values.yaml"],
       "groupName": "{{parentDir}}",
+      "automerge": false
+    },
+    {
+      "description": "Patches merge on their own once the validate check passes. A group automerges only if every update in it does, so a chart patch paired with an image minor still waits for review. Rules below this one opt specific deps back out. A release with no timestamp skips the wait instead of never opening.",
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "linuxserver restarted sonarr's build counter at ls1 after ls329, so the stale ls325-ls329 builds sort as newer than the current one. Regex versioning counts an ls bump as a patch, so without this the old build would automerge. Drop this once sonarr moves past 4.0.20.3014.",
+      "matchPackageNames": ["linuxserver/docker-sonarr"],
+      "allowedVersions": "!/^4\\.0\\.20\\.3014-ls32[5-9]$/"
+    },
+    {
+      "description": "bootstrap/ releases are applied by hand with just bootstrap-*, so an automerge would only move git away from what is running.",
+      "matchFileNames": ["bootstrap/**"],
+      "automerge": false
+    },
+    {
+      "matchManagers": ["ansible-galaxy"],
+      "groupName": "ansible dependencies",
       "automerge": false
     },
     {
@@ -30,9 +61,21 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "A k3s minor bump has to wait for Cilium to support that Kubernetes minor, so without this every patch release sits behind a minor PR that can't merge yet.",
+      "description": "Jellyfin's official chart stamps helm.sh/chart into the pod template, so any chart bump restarts the pod, and Recreate cuts every active stream. Image patches still automerge.",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["apps/jellyfin/app.yaml"],
+      "automerge": false
+    },
+    {
+      "description": "A k3s minor bump has to wait for Cilium to support that Kubernetes minor, so without this every patch release sits behind a minor PR that can't merge yet. Even a patch means rolling every node, so none of them automerge.",
       "matchDepNames": ["k3s-io/k3s"],
-      "separateMinorPatch": true
+      "separateMinorPatch": true,
+      "automerge": false
+    },
+    {
+      "description": "descheduler's minor version tracks the Kubernetes minor, so 0.37 targets 1.37. Remove this cap in the PR that moves k3s to 1.37.",
+      "matchDepNames": ["descheduler"],
+      "allowedVersions": "<0.37.0"
     }
   ],
   "customManagers": [

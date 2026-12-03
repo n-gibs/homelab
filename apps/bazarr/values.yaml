@@ -1,22 +1,17 @@
 controllers:
   main:
-    # local-path is ReadWriteOnce and node-pinned, and two Bazarrs must never open the
+    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
+    annotations:
+      radarhq.io/ignore-checks: runAsRoot
+    # The config volume is longhorn (RWO), and two Bazarrs must never open the
     # same SQLite database: the old pod has to be gone before the new one starts.
     strategy: Recreate
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
     containers:
       app:
-        # renovate: datasource=docker depName=ghcr.io/linuxserver/bazarr versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-ls(?<build>\d+)$
+        # renovate: datasource=github-releases depName=linuxserver/docker-bazarr versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-ls(?<build>\d+)$
         image:
           repository: lscr.io/linuxserver/bazarr
-          tag: v1.6.2-ls369
+          tag: v1.6.2-ls374
         env:
           PUID: "1000"
           PGID: "1000"
@@ -29,6 +24,18 @@ controllers:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
             # shrinking request drags the limit down with it and throttles the container.
             memory: 640Mi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        # Not /ping: the SPA answers 200 for any unknown path, so that proves nothing.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /api/system/ping
+            port: 6767
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:

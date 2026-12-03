@@ -1,0 +1,59 @@
+# Daily, after kured's 03:00-06:00 window and its 30m lock hold, so a node kured just
+# emptied gets its share back the same morning.
+schedule: "0 7 * * *"
+timeZone: America/Los_Angeles
+
+# No dry-run: in-cluster dry-run sees zero pods (kubernetes-sigs/descheduler#1943).
+# Preview with a locally patched build instead.
+cmdOptions:
+  v: 3
+
+# No cpu limit, per the LimitRange rule: VPA keeps the request:limit ratio.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: null
+    memory: 256Mi
+
+deschedulerPolicy:
+  profiles:
+    - name: rebalance
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            # Skips pods no other node can take, which covers Jellyfin, still pinned by homelab.io/media.
+            nodeFit: true
+            # CNPG instances are bound to their node's local-path volume.
+            labelSelector:
+              matchExpressions:
+                - key: cnpg.io/cluster
+                  operator: DoesNotExist
+        - name: LowNodeUtilization
+          args:
+            # Memory requests within ±5 points of the cluster mean. Relative, so one hot node
+            # is caught even when none is idle; memory only, because a node counts as under
+            # only if every listed resource is. The low edge still caps how full a receiving
+            # node gets, which matters most for 4-core worker-00.
+            useDeviationThresholds: true
+            thresholds:
+              memory: 5
+            targetThresholds:
+              memory: 5
+            # Small steps: one daily run moves at most two pods per node.
+            evictionLimits:
+              node: 2
+            # Volume plumbing, cluster DNS/CNI, the password manager, the subnet router
+            # carrying remote access, and the log shipper's ingest buffer.
+            evictableNamespaces:
+              exclude:
+                - kube-system
+                - longhorn-system
+                - vaultwarden
+                - tailscale
+                - alloy
+      plugins:
+        balance:
+          enabled:
+            - LowNodeUtilization

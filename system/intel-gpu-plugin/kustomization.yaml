@@ -5,13 +5,13 @@ kind: Kustomization
 
 resources:
   # DaemonSet, plus the nodeSelector keeping it on NFD-labelled GPU nodes.
-  - https://github.com/intel/intel-device-plugins-for-kubernetes/deployments/gpu_plugin/overlays/nfd_labeled_nodes?ref=v0.37.1
+  - https://github.com/intel/intel-device-plugins-for-kubernetes/deployments/gpu_plugin/overlays/nfd_labeled_nodes?ref=v0.37.2
   # NodeFeatureRules producing that label.
-  - https://github.com/intel/intel-device-plugins-for-kubernetes/deployments/nfd/overlays/node-feature-rules?ref=v0.37.1
+  - https://github.com/intel/intel-device-plugins-for-kubernetes/deployments/nfd/overlays/node-feature-rules?ref=v0.37.2
 
 images:
   - name: intel/intel-gpu-plugin
-    newTag: "0.37.1"
+    newTag: "0.37.2"
 
 patches:
   # 4 is a guess, not a measurement. The default of 1 lets a single pod hold the
@@ -29,3 +29,14 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: -bypath=none
+  # Registering a device plugin means writing the kubelet's root-owned socket directory.
+  - target:
+      kind: DaemonSet
+      name: intel-gpu-plugin
+    patch: |-
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: intel-gpu-plugin
+        annotations:
+          radarhq.io/ignore-checks: runAsRoot

@@ -1,14 +1,15 @@
 # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
 image:
-  tag: 44.193.1
+  tag: 45.14.1
 
 cronjob:
-  schedule: "0 3,15 * * *"
+  # Off the hour: ghcr.io's shared limit trips when every :00 cron fires at once.
+  schedule: "23 3,15 * * *"
   timeZone: America/Los_Angeles
   # Two Renovate runs at once can open duplicate PRs for the same dependency.
   concurrencyPolicy: Forbid
-  # k8s keeps only 1 failed pod by default; 3 gives enough log history to debug a bad run.
-  failedJobsHistoryLimit: 3
+  # Each retained failure keeps a Failed pod, which inflates unfiltered request queries.
+  failedJobsHistoryLimit: 1
 
 existingSecret: renovate-env
 
@@ -32,29 +33,21 @@ renovate:
           password: process.env.DOCKER_HUB_TOKEN,
         },
         {
-          // ghcr.io's anonymous rate limit 429s the `tags/list?n=10000` lookups,
-          // reported as "no-result" on whichever image lost the race. Reuses
-          // RENOVATE_TOKEN; ghcr.io takes a GitHub PAT.
+          // Auth covers the tag pages only. Renovate's first probe per image is
+          // anonymous by design and never retried, so a 429 on it surfaces as
+          // "no-result" whatever credentials are set here.
           hostType: 'docker',
           matchHost: 'ghcr.io',
           username: 'n-gibs',
           password: process.env.RENOVATE_TOKEN,
-          // Auth alone does not stop the 429s: the default queue is 16 concurrent
-          // requests per host, enough to trip ghcr.io's edge limit on its own.
-          // A throttled run is slower; a throttled lookup skips silently.
-          concurrentRequestLimit: 4,
-          maxRequestsPerSecond: 5,
         },
         {
-          // lscr.io is ghcr.io behind a redirect, so it shares the same rate
-          // limit but had none of the throttling above. Unthrottled, it 429s
-          // the ghcr.io lookups running alongside it.
-          hostType: 'docker',
-          matchHost: 'lscr.io',
-          username: 'n-gibs',
-          password: process.env.RENOVATE_TOKEN,
-          concurrentRequestLimit: 4,
-          maxRequestsPerSecond: 5,
+          // No hostType on purpose: Renovate looks up request limits without
+          // one, so a limit on the docker rule above is silently ignored.
+          // Serial because ghcr.io pages at 1000 tags; a 429'd probe skips silently.
+          matchHost: 'ghcr.io',
+          concurrentRequestLimit: 1,
+          maxRequestsPerSecond: 2,
         },
       ],
     };

@@ -1,7 +1,7 @@
 ---
-# Rules are deliberately generic so a CronJob added later is covered without editing this file;
-# BackupCronJobMissing is the exception, since absence cannot be detected generically. Two rules
-# because one cannot see both failure modes: CronJobNotSucceeding reads last_successful_time,
+# Rules match every CronJob, so a new daily or more frequent one needs no edit here. A rarer one
+# needs its own window in CronJobNotSucceeding, and BackupCronJobMissing names its jobs because
+# absence cannot be detected generically. CronJobNotSucceeding reads last_successful_time;
 # CronJobOverdue reads next_schedule_time, which goes stale fast when the controller wedges.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -14,12 +14,15 @@ spec:
   groups:
     - name: backups
       rules:
-        # 26h, not 24h, so the daily 03:30 and 03:45 dumps get a full extra scheduling window
-        # before this trips — a one-off slow night is not a failure. Loose for the */5 and */10
-        # jobs, but CronJobJobFailed catches their failures in minutes; this is the backstop for
-        # the silent case where nothing fails and nothing runs.
+        # 26h, not 24h, gives the daily 03:30 and 03:45 dumps a full extra scheduling window, so a
+        # slow night is not a failure; the weekly weekly-trim gets a week plus the same 2h. Loose for
+        # the */5 and */10 jobs, but CronJobJobFailed catches their failures in minutes; this is the
+        # backstop for the silent case where nothing fails and nothing runs.
         - alert: CronJobNotSucceeding
-          expr: time() - kube_cronjob_status_last_successful_time > 26 * 3600
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{cronjob!="weekly-trim"} > 26 * 3600
+            or
+            time() - kube_cronjob_status_last_successful_time{cronjob="weekly-trim"} > (7 * 24 + 2) * 3600
           for: 30m
           labels:
             severity: warning
@@ -28,7 +31,8 @@ spec:
               CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded in
               {{ $value | humanizeDuration }}
             description: >-
-              No successful run in over 26h. For the db-backup jobs this means there is no
+              No successful run within the job's window: 26h, or 7d 2h for the weekly
+              longhorn-system/weekly-trim. For the db-backup jobs this means there is no
               fresh dump on the NFS share and the newest one is aging out of the retention
               that the job's own `find -mtime` enforces (7 days for immich/nextcloud/cleanuparr,
               14 for infisical) — so a long enough outage here deletes the last good backup. Check

@@ -1,19 +1,15 @@
 controllers:
   main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
+    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
+    # The exportarr sidecar has no probe on purpose: failing, it would pull the app from its Service.
+    annotations:
+      radarhq.io/ignore-checks: readinessProbeMissing,runAsRoot
     containers:
       app:
-        # renovate: datasource=docker depName=ghcr.io/linuxserver/radarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
+        # renovate: datasource=github-releases depName=linuxserver/docker-radarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
         image:
           repository: lscr.io/linuxserver/radarr
-          tag: 6.4.4.10685-ls323
+          tag: 7.0.3.10918-ls329
         env:
           PUID: "1000"
           PGID: "1000"
@@ -29,6 +25,17 @@ controllers:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
             # shrinking request drags the limit down with it and throttles the container.
             memory: 640Mi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /ping
+            port: 7878
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
       # A jammed import queue is invisible to every pod-level signal: the container stays
       # Ready and the health endpoint reports nothing. This exposes it as a metric instead.
       metrics:

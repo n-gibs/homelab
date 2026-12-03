@@ -1,22 +1,17 @@
 controllers:
   main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
     containers:
       main:
         # Chart 0.13.1's appVersion is v3.0.0 and the chart does not release on
         # every Immich release, so the tag is pinned ahead of it here. Valkey is
         # unaffected: its own values section pins its image explicitly.
-        # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
+        # renovate: datasource=github-releases depName=immich-app/immich versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
         image:
-          tag: v3.3.5
+          tag: v3.4.2
         env:
+          # v3.4.2 builds the metrics exporter URL from IMMICH_HOST unbracketed, so the
+          # default "::" makes 8081/8082 answer 400 (immich#33466). Drop on v3.4.3+.
+          IMMICH_HOST: "0.0.0.0"
           DB_HOSTNAME: immich-database-rw
           DB_USERNAME: app
           DB_DATABASE_NAME: app
@@ -44,6 +39,12 @@ valkey:
     main:
       containers:
         main:
+          # The entrypoint only starts as root to chown /data and setpriv to valkey; /data is
+          # an emptyDir, so starting as valkey skips a step that has nothing to fix.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 1000
           resources:
             requests:
               cpu: 50m
@@ -52,7 +53,28 @@ valkey:
               memory: 256Mi
 
 machine-learning:
-  enabled: false
+  enabled: true
+  controllers:
+    main:
+      # The image sets no USER; everything it writes lives under the /cache emptyDir.
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+      containers:
+        main:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              # Memory only, for the same VPA ratio reason as the server.
+              memory: 3Gi
+  # Models re-download from Hugging Face (~1 GB) whenever the pod is recreated.
+  persistence:
+    cache:
+      sizeLimit: 3Gi
 
 server:
   enabled: true
@@ -60,6 +82,12 @@ server:
     main:
       containers:
         main:
+          # The image's node user. The NFS library was re-owned to 1000:1000 by hand, since
+          # fsGroup does not apply to NFS; a root pod can undo it with chown -R 0:0.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           resources:
             requests:
               cpu: 50m

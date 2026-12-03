@@ -17,6 +17,10 @@ spec:
     kubernetes:
       envoyService:
         externalTrafficPolicy: Local
+      # Stops a drain evicting the last proxy while the other is down. Rollouts bypass a PDB,
+      # so the strategy below is still what governs an upgrade.
+      envoyPDB:
+        minAvailable: 1
       envoyDeployment:
         replicas: 2
         # A DoNotSchedule spread with replicas == nodes leaves a surge pod nowhere to land,
@@ -28,6 +32,25 @@ spec:
           rollingUpdate:
             maxSurge: 0
             maxUnavailable: 1
+        container:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+        # The CRD has no resources field for shutdown-manager; a merge patch is the only way in.
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      resources:
+                        limits:
+                          memory: 256Mi
         pod:
           nodeSelector:
             homelab.io/ingress: "true"

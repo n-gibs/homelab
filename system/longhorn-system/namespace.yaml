@@ -1,0 +1,10 @@
+# Exists only to carry the Radar annotation: Longhorn's operator creates the privileged
+# DaemonSets, so there is no workload manifest to annotate. Prune/Delete=false keep a removed
+# file or a deleted Application from taking the namespace, and every volume, with it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    radarhq.io/ignore-checks: privileged,dangerousCapabilities,runAsRoot

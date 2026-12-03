@@ -12,6 +12,8 @@ metadata:
     loki_rule: "cilium"
   annotations:
     k8s-sidecar-target-directory: /rules/fake
+    # Loki's ruler sidecar finds this by label, which Radar can't follow.
+    radarhq.io/ignore-checks: orphanConfigMapSecret
 data:
   cilium-split-brain.yaml: |
     groups:

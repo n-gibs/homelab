@@ -100,7 +100,36 @@ baseline half of the comparison.
 `RecurringJob daily-backup`, 04:30, retain 7, group `default`, target
 `nfs://192.168.30.144:/mnt/storage/data/longhorn-backups`. Longhorn renders this as
 **one** Kubernetes CronJob named after the RecurringJob — not one per volume — so
-`kubectl -n longhorn-system get cronjob daily-backup` covers all eight.
+`kubectl -n longhorn-system get cronjob daily-backup` covers every volume in the group.
+
+Every Longhorn volume joins `default` unless it opts out. Removing its
+`recurring-job-group.longhorn.io/default` label does nothing, because Longhorn
+re-adds `default` to any volume with no recurring-job label at all. Opt out on the
+PVC instead: `recurring-job.longhorn.io/source=enabled` makes Longhorn copy the PVC's
+recurring-job labels onto the Volume, and `recurring-job-group.longhorn.io/no-backup=enabled`
+names a group no backup job uses (`weekly-trim` only). Prometheus is the one volume out (see
+`system/monitoring-system/values.yaml`).
+
+Leaving the group does not delete the snapshot the last backup left behind.
+Retention only runs inside a job, for the volumes that job selects, so delete that
+snapshot by hand. The volume's backups on the NAS stay too.
+
+Deleting it does not free everything. A snapshot whose only child is the volume
+head gets pruned, not merged: Longhorn drops the chunks the head has overwritten
+and keeps every block the filesystem has since freed. A trim releases those
+blocks, but only on a Volume with `spec.unmapMarkSnapChainRemoved: enabled`.
+`weekly-trim` (Sunday 05:30) trims the `no-backup` group. Prometheus's Volume
+had that flag set by hand, and it is not in git.
+
+The manager API sits behind Longhorn's own NetworkPolicy, so a `kubectl` service
+proxy call to it gets a 502. For a one-off action, call it from the UI pod, which
+the policy admits:
+
+```bash
+kubectl -n longhorn-system exec deploy/longhorn-ui -- curl -sS -X POST \
+  -H 'Content-Type: application/json' -d '{}' \
+  "http://longhorn-backend:9500/v1/volumes/<volume>?action=trimFilesystem"
+```
 
 **A completed Job is not a successful backup.** `kubectl wait --for=condition=complete`
 returns clean on a run whose underlying Backup CR is `Error` and whose
@@ -226,6 +255,18 @@ so for those eight, removing the PVC from git and letting ArgoCD prune it
 destroys the data immediately, with no `Released` PV to reclaim. Confirm each
 volume's Longhorn backup exists in the backupstore before that PVC is removed.
 
+Replica folders orphan the same quiet way: a rebuild after an outage writes a new
+folder and leaves the old one on disk. `orphanResourceAutoDeletion` deletes them at
+least a week after Longhorn notices, and a node reboot restarts that clock. List what
+is waiting with:
+
+```bash
+kubectl -n longhorn-system get orphans.longhorn.io -o wide
+```
+
+**Deleting an Orphan CR deletes its folder at once**, with no grace period. If a
+volume has faulted, copy the folder off the node before anything else touches it.
+
 ## Dashboards
 
 `dashboard.yaml` is fed by the longhorn-backend scrape that
@@ -240,7 +281,3 @@ individually upgraded. The control plane and the data plane can silently disagre
 Panel 6 (scrape health) exists because a dead scrape is invisible: a dashboard fed by one
 renders identically to a healthy idle cluster. Below 3 targets up means the rest of the
 dashboard is stale, not quiet.
-
-`dashboard-upstream.yaml` is Longhorn's own dashboard, vendored from grafana.com 17626 and
-kept unedited apart from the datasource input. It covers the breadth the hand-built one
-deliberately skips. Re-vendor it rather than editing it in place.

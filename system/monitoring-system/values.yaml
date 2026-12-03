@@ -25,6 +25,14 @@ kubeEtcd:
   serviceMonitor:
     enabled: false
 
+# The cluster is Linux only. These gate the chart's per-OS node dashboards, nothing else.
+nodeExporter:
+  operatingSystems:
+    aix:
+      enabled: false
+    darwin:
+      enabled: false
+
 kubelet:
   serviceMonitor:
     relabelings:
@@ -35,6 +43,16 @@ kubelet:
         sourceLabels: []
         targetLabel: cluster
         replacement: homelab
+    # k3s serves the whole process registry on kubelet /metrics; the apiserver and etcd jobs
+    # already scrape these. Setting this list replaces the chart's default, so the first entry
+    # restates its storage-bucket drop.
+    metricRelabelings:
+      - action: drop
+        sourceLabels: [__name__, le]
+        regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+      - action: drop
+        sourceLabels: [__name__]
+        regex: (apiserver|etcd)_.+
     cAdvisorRelabelings:
       - action: replace
         sourceLabels: [__metrics_path__]
@@ -72,6 +90,12 @@ kubelet:
         regex: '.+;'
 
 prometheusOperator:
+  resources:
+    requests:
+      cpu: 15m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
   # Trivial on their own (7-day peak 0m / 20Mi each), but these two sidecars were part of
   # the seventeen requestless containers that made worker-00 look empty to the scheduler.
   prometheusConfigReloader:
@@ -79,8 +103,17 @@ prometheusOperator:
       requests:
         cpu: 10m
         memory: 32Mi
+      limits:
+        memory: 64Mi
 
 kube-state-metrics:
+  # 3x, not 2x: VPA's target tracks the idle working set and a full relist lands ~1.7x above it.
+  resources:
+    requests:
+      cpu: 15m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
   prometheus:
     monitor:
       relabelings:
@@ -146,16 +179,19 @@ kube-state-metrics:
                     path: [status, creationTime]
 
 prometheus-node-exporter:
+  # Host metrics need the host's PID, network and root filesystem.
+  daemonsetAnnotations:
+    radarhq.io/ignore-checks: hostPID,hostNetwork,sensitiveHostPath
   # The chart ships resources: {}, which left all three pods BestEffort.
   resources:
     requests:
       cpu: 10m
       memory: 32Mi
-  # The filesystem excludes repeat the chart's own defaults verbatim because Helm replaces lists
-  # rather than merging — re-check on a chart bump.
+    limits:
+      memory: 128Mi
   extraArgs:
-    - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-    - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+    # Written by ansible (roles/common), read through the chart's read-only host root mount.
+    - --collector.textfile.directory=/host/root/var/lib/node_exporter/textfile
   prometheus:
     monitor:
       relabelings:
@@ -165,15 +201,33 @@ prometheus-node-exporter:
           replacement: homelab
 
 prometheus:
+  # The operator copies these onto the StatefulSet; config-reloader is a sidecar.
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
   prometheusSpec:
-    # Requests exist so the scheduler stops treating this pod as free. Memory is sized for a
-    # TSDB working set that grows with retention and series count, not for the observed peak.
-    # No limits, deliberately: a memory limit turns a slow query into an OOMKill that loses
-    # the WAL, and this pod is the alerting path.
+    # Unbounded, a runaway query lets the node OOM killer pick a neighbour (small-request pods
+    # score higher) instead of this pod. The limit leaves room for WAL replay at startup, which
+    # an OOMKill triggers; the WAL itself survives on the PVC. No cpu limit, per the LimitRange
+    # rule.
     resources:
       requests:
         cpu: 250m
         memory: 3Gi
+      limits:
+        memory: 6Gi
+    # The largest request in the cluster, so it goes on the largest node; the descheduler
+    # only moves small pods first. Preferred, so a down worker-01 doesn't strand it.
+    affinity:
+      nodeAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: ["worker-01"]
+    # Prometheus counts GB as GiB. 16 of the 20Gi leaves room for compaction rewrites.
+    retentionSize: 16GB
     ruleSelectorNilUsesHelmValues: false
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
@@ -185,6 +239,14 @@ prometheus:
     # means deleting the PVC deliberately, with the operator scaled to 0.
     storageSpec:
       volumeClaimTemplate:
+        # Out of daily-backup: a snapshot pins TSDB blocks that compaction has since rewritten.
+        # Dropping the label is not enough, as Longhorn re-adds `default` to a volume with no
+        # recurring-job label, so it joins a group with no backup job. New PVCs only: an
+        # existing one needs the same labels by hand.
+        metadata:
+          labels:
+            recurring-job.longhorn.io/source: enabled
+            recurring-job-group.longhorn.io/no-backup: enabled
         spec:
           storageClassName: longhorn
           accessModes: ["ReadWriteOnce"]
@@ -194,6 +256,25 @@ prometheus:
 
 grafana:
   enabled: true
+  # Sidecars carry no readiness probe: a failing one would pull Grafana from its Service.
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
+  # The pod already runs as 472 with fsGroup 472, so the root chown container is redundant.
+  initChownData:
+    enabled: false
+  resources:
+    requests:
+      cpu: 25m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  sidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
   # RWO + RollingUpdate deadlocks: the new pod waits on a volume the old pod still holds.
   deploymentStrategy:
     type: Recreate
@@ -228,6 +309,8 @@ grafana:
       url: http://loki.loki.svc.cluster.local:3100
 
 alertmanager:
+  annotations:
+    radarhq.io/ignore-checks: readinessProbeMissing
   alertmanagerSpec:
     # 7-day peak 14m / 46Mi. Small, but it shipped requestless like the rest, which is how
     # it ended up co-located with Prometheus on the 4-core node.
@@ -235,6 +318,8 @@ alertmanager:
       requests:
         cpu: 25m
         memory: 96Mi
+      limits:
+        memory: 256Mi
     secrets:
       - ntfy-webhook-url
       - deadmanssnitch-url

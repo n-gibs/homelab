@@ -1,3 +1,7 @@
+# Apache starts as root and drops to www-data; fix-data-perms chowns the NFS data dir.
+deploymentAnnotations:
+  radarhq.io/ignore-checks: runAsRoot
+
 nextcloud:
   host: nextcloud.nik-homelab.dev          # also templates NEXTCLOUD_TRUSTED_DOMAINS
   # Top-level, not the default /var/www/html/data — that would nest the NFS data
@@ -145,6 +149,21 @@ cronjob:
       limits:
         cpu: 500m
         memory: 512Mi
+    # The html volume is RWO and the cron pod mounts it too, so it must land on the app pod's node.
+    affinity:
+      podAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values:
+                    - nextcloud
+                - key: app.kubernetes.io/component
+                  operator: In
+                  values:
+                    - app
 
 persistence:
   enabled: true
@@ -155,12 +174,6 @@ persistence:
   nextcloudData:
     enabled: true
     existingClaim: nextcloud-data
-
-# local-path pins the pod to one node regardless; this makes it a choice. worker-01
-# is the NFS server, so file I/O stays local. Reuses the media label rather than
-# inventing a second name for the same node.
-nodeSelector:
-  homelab.io/media: "true"
 
 # REQUIRED. The default livenessProbe starts killing the pod ~40s in, well before a
 # first boot can rsync ~15k files and run the installer. 60 x 10s = 10 min budget.
@@ -177,7 +190,7 @@ startupProbe:
 resources:
   requests:
     cpu: 250m
-    memory: 768Mi
+    memory: 1Gi
   limits:
     memory: 2Gi
 
@@ -207,5 +220,5 @@ httpRoute:
     gethomepage.dev/widget.type: "nextcloud"
     gethomepage.dev/widget.url: "http://nextcloud.nextcloud.svc.cluster.local:8080"
     # No tpl escaping here: the official chart writes annotations verbatim, unlike
-    # app-template, which is what Jellyfin and the arrs need the extra braces for.
+    # app-template, which is what the arrs need the extra braces for.
     gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_NEXTCLOUD_TOKEN}}"

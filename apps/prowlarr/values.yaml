@@ -1,19 +1,14 @@
 controllers:
   main:
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      tolerations:
-        - key: homelab.io/media
-          operator: Equal
-          value: "true"
-          effect: PreferNoSchedule
+    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
+    annotations:
+      radarhq.io/ignore-checks: runAsRoot
     containers:
       app:
-        # renovate: datasource=docker depName=ghcr.io/linuxserver/prowlarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
+        # renovate: datasource=github-releases depName=linuxserver/docker-prowlarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
         image:
           repository: lscr.io/linuxserver/prowlarr
-          tag: 2.6.5.5623-ls165
+          tag: 3.1.0.5799-ls170
         env:
           PUID: "1000"
           PGID: "1000"
@@ -29,6 +24,17 @@ controllers:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
             # shrinking request drags the limit down with it and throttles the container.
             memory: 768Mi
+        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /ping
+            port: 9696
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
 
 service:
   main:

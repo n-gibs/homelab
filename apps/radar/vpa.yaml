@@ -1,13 +1,13 @@
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
 metadata:
-  name: headlamp
-  namespace: headlamp
+  name: radar
+  namespace: radar
 spec:
   targetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: headlamp
+    name: radar
   updatePolicy:
     updateMode: "InPlaceOrRecreate"
   resourcePolicy:
@@ -18,4 +18,4 @@ spec:
           memory: 64Mi
         maxAllowed:
           cpu: 1
-          memory: 512Mi
+          memory: 1Gi

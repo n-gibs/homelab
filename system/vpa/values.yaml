@@ -1,10 +1,32 @@
 recommender:
   enabled: true
+  # The chart's appVersion lags upstream; pinning lets Renovate track the binaries directly.
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-recommender
+  image:
+    tag: 1.8.1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
   podMonitor:
     enabled: true
+  # "Saved checkpoint for VPA" logs at V(3), once per container per minute. Chart default is 4.
+  extraArgs:
+    v: "2"
 
 updater:
   enabled: true
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-updater
+  image:
+    tag: 1.8.1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      memory: 256Mi
   extraArgs:
     min-replicas: 1
   podMonitor:
@@ -12,3 +34,12 @@ updater:
 
 admissionController:
   enabled: true
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-admission-controller
+  image:
+    tag: 1.8.1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

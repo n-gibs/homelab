@@ -1,0 +1,53 @@
+# No login: the gateway VIP is RFC1918, so the network is the boundary and the
+# read-only ClusterRole is what blocks writes. Never set crdGroups.all: it grants
+# */* get, which includes every Secret, and RBAC cannot subtract them.
+rbac:
+  additionalCrdGroups:
+    - secrets.infisical.com
+    - tailscale.com
+    - k3s.cattle.io
+    - nfd.k8s-sigs.io
+    - gateway.networking.x-k8s.io
+
+extraArgs:
+  - --mcp-read-only
+  - --no-version-check
+
+# The default also ignores *-system, which hides longhorn, monitoring and the
+# gateway. Disabled: what the no-CPU-limit rule, single-replica apps, upstream
+# images we don't patch (s6 needs a writable root), and readiness-only probes
+# (liveness would restart every app at once on an NFS stall) would always flag.
+audit:
+  ignoredNamespaces: [kube-system, kube-node-lease, kube-public]
+  disabledChecks:
+    - automountServiceAccountToken
+    - cpuLimitMissing
+    - livenessProbeMissing
+    - missingPDB
+    - privilegeEscalation
+    - readOnlyRootFs
+    - singleReplica
+
+# No CPU limit: VPA preserves request:limit and would throttle a shrinking request.
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    cpu: null
+    memory: 1Gi
+
+httpRoute:
+  enabled: true
+  hostnames:
+    - radar.nik-homelab.dev
+  parentRefs:
+    - name: homelab
+      namespace: envoy-gateway-system
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Radar"
+    gethomepage.dev/description: "Kubernetes cluster UI"
+    gethomepage.dev/group: "Infrastructure"
+    gethomepage.dev/icon: "kubernetes.png"
+    gethomepage.dev/href: "https://radar.nik-homelab.dev"
