@@ -1,143 +1,106 @@
-controllers:
-  main:
-    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
-    annotations:
-      radarhq.io/ignore-checks: runAsRoot
-    # longhorn is ReadWriteOnce, and two Jellyfins must never open the same SQLite
-    # database: the old pod has to be gone before the new one starts.
-    strategy: Recreate
-    pod:
-      nodeSelector:
-        homelab.io/media: "true"
-      securityContext:
-        # render (991) and video (44) own the DRI devices; the container runs as uid 1000.
-        supplementalGroups: [991, 44]
-    containers:
-      app:
-        # renovate: datasource=github-releases depName=linuxserver/docker-jellyfin versioning=regex:^(?<major>\d+)\.(?<minor>\d+)(\.(?<patch>\d+))?ubu(?<build>\d+)-ls(?<revision>\d+)$
-        image:
-          repository: lscr.io/linuxserver/jellyfin
-          tag: 12.4ubu2604-ls61
-        env:
-          PUID: "1000"
-          PGID: "1000"
-          TZ: America/Los_Angeles
-        # Static, not VPA-managed. Jellyfin's demand is bimodal (idle vs transcode) and VPA
-        # only sizes for what it has already seen, so a transcode starting after a quiet
-        # stretch gets sized against idle and ffmpeg is OOM-killed before VPA catches up.
-        resources:
-          requests:
-            cpu: "1"
-            memory: 1Gi
-          limits:
-            # QuickSync, advertised by system/intel-gpu-plugin. Requesting the resource is
-            # what gets renderD128 past containerd's device cgroup; mounting it does not.
-            gpu.intel.com/i915: 1
-            # 4Gi against a ~630Mi anon working set: the rest is page cache. Segments are
-            # written at the transcode's target bitrate and every dirty page is charged to
-            # this cgroup until writeback drains, so the headroom is what keeps reclaim
-            # ahead of the writer. That is what 1536Mi did not have.
-            memory: 4Gi
-          # No cpu limit on purpose -- see limitrange.yaml.
-        # Readiness only: a liveness probe would restart every app at once on an NFS stall.
-        probes:
-          readiness:
-            enabled: true
-            type: HTTP
-            path: /health
-            port: 8096
-            spec:
-              periodSeconds: 10
-              timeoutSeconds: 5
-              failureThreshold: 3
+# Official chart, still the linuxserver image: its /config layout (backups and cache
+# paths below) and PUID/PGID model are what the PVC and backup job were built around.
+# renovate: datasource=github-releases depName=linuxserver/docker-jellyfin versioning=regex:^(?<major>\d+)\.(?<minor>\d+)(\.(?<patch>\d+))?ubu(?<build>\d+)-ls(?<revision>\d+)$
+image:
+  repository: lscr.io/linuxserver/jellyfin
+  tag: 12.4ubu2604-ls61
+
+# linuxserver images start s6 as root, which drops to PUID/PGID for the app.
+deploymentAnnotations:
+  radarhq.io/ignore-checks: runAsRoot
+
+# longhorn is ReadWriteOnce, and two Jellyfins must never open the same SQLite
+# database: the old pod has to be gone before the new one starts.
+deploymentStrategy:
+  type: Recreate
+
+serviceAccount:
+  automount: false
+
+podSecurityContext:
+  # render (991) and video (44) own the DRI devices; the container runs as uid 1000.
+  supplementalGroups: [991, 44]
+
+nodeSelector:
+  homelab.io/media: "true"
+
+jellyfin:
+  env:
+    - name: PUID
+      value: "1000"
+    - name: PGID
+      value: "1000"
+    - name: TZ
+      value: America/Los_Angeles
+
+# Static, not VPA-managed. Jellyfin's demand is bimodal (idle vs transcode) and VPA
+# only sizes for what it has already seen, so a transcode starting after a quiet
+# stretch gets sized against idle and ffmpeg is OOM-killed before VPA catches up.
+resources:
+  requests:
+    cpu: "1"
+    memory: 1Gi
+  limits:
+    # QuickSync, advertised by system/intel-gpu-plugin. Requesting the resource is
+    # what gets renderD128 past containerd's device cgroup; mounting it does not.
+    gpu.intel.com/i915: 1
+    # 4Gi against a ~630Mi anon working set: the rest is page cache. Dirty segment
+    # pages are charged to this cgroup until writeback drains, and the headroom is
+    # what keeps reclaim ahead of the writer.
+    memory: 4Gi
+  # No cpu limit on purpose -- see limitrange.yaml.
+
+# Readiness only: a liveness probe would restart every app at once on an NFS stall,
+# and the chart's 300s startup probe could kill a slow schema migration on upgrade.
+startupProbe: null
+livenessProbe: null
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8096
+    scheme: HTTP
+  initialDelaySeconds: 0
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
 
 service:
-  main:
-    controller: main
-    ports:
-      http:
-        port: 8096
-
-route:
-  main:
-    annotations:
-      gethomepage.dev/enabled: "true"
-      gethomepage.dev/name: "Jellyfin"
-      gethomepage.dev/description: "Media server"
-      gethomepage.dev/group: "Media"
-      gethomepage.dev/icon: "jellyfin.png"
-      gethomepage.dev/href: "https://jellyfin.nik-homelab.dev"
-      gethomepage.dev/widget.type: "jellyfin"
-      gethomepage.dev/widget.url: "http://jellyfin.jellyfin.svc.cluster.local:8096"
-      # Outer tpl escape: Homepage substitutes the placeholder at runtime, Helm must not touch it.
-      gethomepage.dev/widget.key: '{{ "{{HOMEPAGE_VAR_JELLYFIN_API_KEY}}" }}'
-      # 12.0 is the release formerly numbered 10.12, so the widget needs v2.
-      gethomepage.dev/widget.version: "2"
-      gethomepage.dev/widget.enableBlocks: "true"
-    enabled: true
-    kind: HTTPRoute
-    hostnames:
-      - jellyfin.nik-homelab.dev
-    parentRefs:
-      - name: homelab
-        namespace: envoy-gateway-system
-    # Envoy's 15s default route timeout kills remote playback: off-LAN clients are
-    # transcoded, and Jellyfin holds an HLS segment request until ffmpeg reaches it.
-    rules:
-      - backendRefs:
-          - identifier: main
-        matches:
-          - path:
-              type: PathPrefix
-              value: /
-        timeouts:
-          request: 300s
-      # Direct play is one range response read at playback speed, so it lasts as long as
-      # the video and any request timeout cuts it. 0s also disables the idle timeout,
-      # which backendtrafficpolicy.yaml restores.
-      - backendRefs:
-          - identifier: main
-        matches:
-          - path:
-              type: RegularExpression
-              value: (?i)/(videos|audio)/[^/]+/stream(\.[^/]+)?
-        timeouts:
-          request: 0s
+  portName: http
 
 persistence:
+  # longhorn, not nfs -- jellyfin.db is SQLite and SQLite over NFS deadlocks.
+  # See config-pvc.yaml for the rationale and the restore path.
   config:
-    # longhorn, not nfs -- jellyfin.db is SQLite and SQLite over NFS deadlocks.
-    # See config-pvc.yaml for the rationale and the restore path. Defined as its
-    # own manifest so the comment lives with the volume.
     existingClaim: jellyfin-config
-    globalMounts:
-      - path: /config
-  # Jellyfin writes backups to <datadir>/backups, which is /config/data/data/backups
-  # in the linuxserver image (verified against the Path in GET /Backup). Mounting the
-  # NFS share there puts the archives on a different disk from the Longhorn config
-  # volume they protect, without making the rest of /data writable.
-  backups:
-    type: nfs
-    server: 192.168.30.144
-    path: /mnt/storage/data/backups/jellyfin
-    globalMounts:
-      - path: /config/data/data/backups
-  data:
-    type: nfs
-    server: 192.168.30.144
-    path: /mnt/storage/data
-    globalMounts:
-      - path: /data
-        readOnly: true
-  # Keeps HLS segments off the config volume, which a single long transcode can fill until
-  # every jellyfin.db write returns SQLite error 13. Mounted at /config/cache, not
-  # /config/cache/transcodes: the image's init `lsiown`s /config/* with a one-level glob, and an
-  # emptyDir mounts root:root, so a deeper mount point leaves uid 1000 unable to write segments.
-  cache:
-    type: emptyDir
-    # Derived data, so losing it on restart costs only a lazy rebuild. Overshoots the concurrent
-    # transcode footprint deliberately: exceeding sizeLimit evicts the pod mid-stream, while the
-    # headroom costs disk worker-01 has spare.
-    sizeLimit: 16Gi
-    globalMounts:
-      - path: /config/cache
+  # The chart's media slot mounts at /media, but the library lives under /data.
+  media:
+    enabled: false
+
+volumes:
+  - name: backups
+    nfs:
+      server: 192.168.30.144
+      path: /mnt/storage/data/backups/jellyfin
+  - name: data
+    nfs:
+      server: 192.168.30.144
+      path: /mnt/storage/data
+  # Derived data, so losing it on restart costs only a lazy rebuild. Exceeding
+  # sizeLimit evicts the pod mid-stream, so it overshoots the transcode footprint.
+  - name: transcode-cache
+    emptyDir:
+      sizeLimit: 16Gi
+
+volumeMounts:
+  # Jellyfin writes backups to <datadir>/backups, /config/data/data/backups in this
+  # image. The NFS share there keeps archives off the volume they protect.
+  - name: backups
+    mountPath: /config/data/data/backups
+  - name: data
+    mountPath: /data
+    readOnly: true
+  # Keeps HLS segments off the config volume, which a long transcode can fill. Not
+  # /config/cache/transcodes: init `lsiown`s /config/* one level deep, and a deeper
+  # root:root emptyDir leaves uid 1000 unable to write segments.
+  - name: transcode-cache
+    mountPath: /config/cache
