@@ -53,7 +53,30 @@ valkey:
               memory: 256Mi
 
 machine-learning:
-  enabled: false
+  enabled: true
+  controllers:
+    main:
+      # The cache volume is RWO; a rolling update would wait on the old pod's attachment.
+      strategy: Recreate
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+      containers:
+        main:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              # Memory only, for the same VPA ratio reason as the server.
+              memory: 3Gi
+  persistence:
+    cache:
+      type: persistentVolumeClaim
+      existingClaim: immich-ml-cache
 
 server:
   enabled: true
