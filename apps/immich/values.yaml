@@ -12,6 +12,8 @@ controllers:
           # v3.4.2 builds the metrics exporter URL from IMMICH_HOST unbracketed, so the
           # default "::" makes 8081/8082 answer 400 (immich#33466). Drop on v3.4.3+.
           IMMICH_HOST: "0.0.0.0"
+          # The chart sets this for every component; with ML off there is no Service behind it.
+          IMMICH_MACHINE_LEARNING_URL: null
           DB_HOSTNAME: immich-database-rw
           DB_USERNAME: app
           DB_DATABASE_NAME: app
@@ -61,6 +63,10 @@ server:
     main:
       containers:
         main:
+          # Without this the server still targets immich-machine-learning:3003, its hardcoded
+          # default when the URL env is unset.
+          env:
+            IMMICH_MACHINE_LEARNING_ENABLED: "false"
           # The image's node user. The NFS library was re-owned to 1000:1000 by hand, since
           # fsGroup does not apply to NFS; a root pod can undo it with chown -R 0:0.
           securityContext:
