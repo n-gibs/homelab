@@ -1,3 +1,9 @@
+# Re-owns the root-written positions volume once; OnRootMismatch skips the walk after that.
+global:
+  podSecurityContext:
+    fsGroup: 473
+    fsGroupChangePolicy: OnRootMismatch
+
 # Tail positions live under storagePath; on the container filesystem every new pod
 # re-tailed every container from the start and Loki discarded the replay, live lines too.
 controller:
@@ -31,6 +37,11 @@ alloy:
     # 3x, not 2x: log bursts run ~1.6x above VPA's idle-tracking target.
     limits:
       memory: 576Mi
+  # The image's own alloy user; logs come from the API, not host paths, so root bought nothing.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 473
+    runAsGroup: 473
   storagePath: /var/lib/alloy
   mounts:
     extra:
