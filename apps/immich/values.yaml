@@ -39,6 +39,12 @@ valkey:
     main:
       containers:
         main:
+          # The entrypoint only starts as root to chown /data and setpriv to valkey; /data is
+          # an emptyDir, so starting as valkey skips a step that has nothing to fix.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 1000
           resources:
             requests:
               cpu: 50m

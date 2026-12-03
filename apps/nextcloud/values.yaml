@@ -1,3 +1,7 @@
+# Apache starts as root and drops to www-data; fix-data-perms chowns the NFS data dir.
+deploymentAnnotations:
+  radarhq.io/ignore-checks: runAsRoot
+
 nextcloud:
   host: nextcloud.nik-homelab.dev          # also templates NEXTCLOUD_TRUSTED_DOMAINS
   # Top-level, not the default /var/www/html/data — that would nest the NFS data

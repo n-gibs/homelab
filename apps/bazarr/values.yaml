@@ -1,5 +1,8 @@
 controllers:
   main:
+    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
+    annotations:
+      radarhq.io/ignore-checks: runAsRoot
     # The config volume is longhorn (RWO), and two Bazarrs must never open the
     # same SQLite database: the old pod has to be gone before the new one starts.
     strategy: Recreate
