@@ -72,7 +72,8 @@ persistence:
   # See config-pvc.yaml for the rationale and the restore path.
   config:
     existingClaim: jellyfin-config
-  # The chart's media slot mounts at /media, but the library lives under /data.
+  # Enabled, it creates a 25Gi PVC on the default class. The library lives under
+  # /data instead; disabled, the chart still mounts an empty dir at /media.
   media:
     enabled: false
 
