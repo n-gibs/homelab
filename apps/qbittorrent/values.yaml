@@ -2,8 +2,9 @@ controllers:
   main:
     # gluetun needs NET_ADMIN for its firewall. No probe on gluetun: its health server can't see
     # the tunnel, so a readiness probe would only ever pass.
+    # Root: gluetun configures the firewall, fix-perms chowns the NFS dirs, s6 drops to PUID.
     annotations:
-      radarhq.io/ignore-checks: dangerousCapabilities,readinessProbeMissing
+      radarhq.io/ignore-checks: dangerousCapabilities,readinessProbeMissing,runAsRoot
     initContainers:
       fix-perms:
         # renovate: datasource=docker depName=busybox

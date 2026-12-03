@@ -29,3 +29,14 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: -bypath=none
+  # Registering a device plugin means writing the kubelet's root-owned socket directory.
+  - target:
+      kind: DaemonSet
+      name: intel-gpu-plugin
+    patch: |-
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: intel-gpu-plugin
+        annotations:
+          radarhq.io/ignore-checks: runAsRoot

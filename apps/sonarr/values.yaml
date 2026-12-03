@@ -1,8 +1,9 @@
 controllers:
   main:
+    # linuxserver images start s6 as root, which drops to PUID/PGID for the app.
     # The exportarr sidecar has no probe on purpose: failing, it would pull the app from its Service.
     annotations:
-      radarhq.io/ignore-checks: readinessProbeMissing
+      radarhq.io/ignore-checks: readinessProbeMissing,runAsRoot
     containers:
       app:
         # renovate: datasource=github-releases depName=linuxserver/docker-sonarr versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-ls(?<revision>\d+)$
