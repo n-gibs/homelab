@@ -18,7 +18,9 @@ serviceAccount:
   automount: false
 
 podSecurityContext:
-  # render (991) and video (44) own the DRI devices; the container runs as uid 1000.
+  # Not what grants GPU access: renderD128 shows up root:root in the pod, and the image's
+  # init adds abc to the device's group (gid 0). s6 drops these when it switches to abc,
+  # so they never reach the Jellyfin process.
   supplementalGroups: [991, 44]
 
 nodeSelector:
