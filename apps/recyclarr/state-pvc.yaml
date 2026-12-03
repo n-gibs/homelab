@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: recyclarr-state
+  namespace: recyclarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # Sync state plus the server's job database -- longhorn per the CLAUDE.md storage rule.
+  # No backup: v9 re-adopts existing custom formats by name, so losing it costs nothing.
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi

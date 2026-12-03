@@ -1,73 +1,66 @@
-controllers:
-  main:
-    type: cronjob
-    cronjob:
-      schedule: "0 4 * * *"
-    containers:
-      app:
-        # renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
-        image:
-          repository: ghcr.io/recyclarr/recyclarr
-          tag: 8.8.1
-        args: ["sync"]
-        env:
-          TZ: America/Los_Angeles
-        envFrom:
-          - secretRef:
-              name: recyclarr-api-keys
+apiKey:
+  existingSecret: recyclarr-api-keys
+  existingSecretKey: RECYCLARR_API_KEY
 
-configMaps:
-  config:
-    data:
-      recyclarr.yml: |
-        # Instance names must be unique across services: Recyclarr 8 silently skips duplicates.
-        # Sizes and upgrade settings are deliberately unmanaged; see HOM-38 before adding them.
+configs:
+  files:
+    recyclarr.yml: |
+      # Instance names must be unique across services: Recyclarr 8 silently skips duplicates.
+      # Sizes and upgrade settings are deliberately unmanaged; see HOM-38 before adding them.
+      sonarr:
         sonarr:
-          sonarr:
-            base_url: http://sonarr.sonarr.svc.cluster.local:8989
-            api_key: !env_var SONARR_API_KEY
-            quality_profiles:
-              - name: Any
-                reset_unmatched_scores:
-                  enabled: true
-                min_format_score: 0
-                score_set: default
-            # Full-disc images can't be imported, so the grab fails and leaves its RARs and ISO
-            # behind. -10000 against min_format_score 0 rejects them outright.
-            custom_formats:
-              - trash_ids:
-                  - 85c61753df5da1fb2aab6f2a47426b09 # BR-DISK
-                assign_scores_to:
-                  - name: Any
+          base_url: http://sonarr.sonarr.svc.cluster.local:8989
+          api_key: !env_var SONARR_API_KEY
+          quality_profiles:
+            - name: Any
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
+              score_set: default
+          # Full-disc images can't be imported, so the grab fails and leaves its RARs and ISO
+          # behind. -10000 against min_format_score 0 rejects them outright.
+          custom_formats:
+            - trash_ids:
+                - 85c61753df5da1fb2aab6f2a47426b09 # BR-DISK
+              assign_scores_to:
+                - name: Any
 
+      radarr:
         radarr:
-          radarr:
-            base_url: http://radarr.radarr.svc.cluster.local:7878
-            api_key: !env_var RADARR_API_KEY
-            quality_profiles:
-              - name: Any
-                reset_unmatched_scores:
-                  enabled: true
-                min_format_score: 0
-                score_set: default
-            custom_formats:
-              - trash_ids:
-                  - ed38b889b31be83fda192888e2286d83 # BR-DISK
-                assign_scores_to:
-                  - name: Any
+          base_url: http://radarr.radarr.svc.cluster.local:7878
+          api_key: !env_var RADARR_API_KEY
+          quality_profiles:
+            - name: Any
+              reset_unmatched_scores:
+                enabled: true
+              min_format_score: 0
+              score_set: default
+          custom_formats:
+            - trash_ids:
+                - ed38b889b31be83fda192888e2286d83 # BR-DISK
+              assign_scores_to:
+                - name: Any
+
+settings:
+  content: |
+    server:
+      schedule:
+        cron: 0 4 * * *
+
+env:
+  - name: TZ
+    value: America/Los_Angeles
+envFrom:
+  - secretRef:
+      name: recyclarr-api-keys
 
 persistence:
-  config:
-    type: persistentVolumeClaim
-    storageClass: nfs
-    size: 1Gi
-    accessMode: ReadWriteMany
-    globalMounts:
-      - path: /config
-  recyclarr-yml:
-    type: configMap
-    identifier: config
-    globalMounts:
-      - path: /config/recyclarr.yml
-        subPath: recyclarr.yml
-        readOnly: true
+  state:
+    existingClaim: recyclarr-state
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
