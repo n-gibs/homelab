@@ -1,5 +1,9 @@
 recommender:
   enabled: true
+  # The chart's appVersion lags upstream; pinning lets Renovate track the binaries directly.
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-recommender
+  image:
+    tag: 1.8.1
   resources:
     requests:
       cpu: 50m
@@ -14,6 +18,9 @@ recommender:
 
 updater:
   enabled: true
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-updater
+  image:
+    tag: 1.8.1
   resources:
     requests:
       cpu: 50m
@@ -27,6 +34,9 @@ updater:
 
 admissionController:
   enabled: true
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/vpa-admission-controller
+  image:
+    tag: 1.8.1
   resources:
     requests:
       cpu: 50m
