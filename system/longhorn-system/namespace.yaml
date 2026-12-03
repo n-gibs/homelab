@@ -7,4 +7,4 @@ metadata:
   name: longhorn-system
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
-    radarhq.io/ignore-checks: privileged,dangerousCapabilities
+    radarhq.io/ignore-checks: privileged,dangerousCapabilities,runAsRoot
