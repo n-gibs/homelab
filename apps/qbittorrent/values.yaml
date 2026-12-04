@@ -55,7 +55,7 @@ controllers:
         # Renovate's helm-values manager opens a PR per new digest.
         image:
           repository: qmcgaw/gluetun
-          tag: latest@sha256:386bb044064ca50afed6eba43fff0d10e15c9c62752b415c6a6b219e4065c870
+          tag: latest@sha256:ebc2f52f2a7bd31fa48f37fb68be2bd56718280171e1a6b6393f1fb168afef5c
         env:
           VPN_SERVICE_PROVIDER: mullvad
           VPN_TYPE: wireguard
