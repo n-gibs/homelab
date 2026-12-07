@@ -47,8 +47,8 @@ valkey:
             runAsGroup: 1000
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 10m
+              memory: 64Mi
             limits:
               memory: 256Mi
 

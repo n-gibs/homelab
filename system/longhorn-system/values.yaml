@@ -69,4 +69,7 @@ longhornUI:
 # chart resources knob covers.
 longhornManager:
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
+    requests: { cpu: 50m, memory: 256Mi }
+longhornGlobalManager:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }

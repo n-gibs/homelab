@@ -186,7 +186,7 @@ prometheus-node-exporter:
   resources:
     requests:
       cpu: 10m
-      memory: 32Mi
+      memory: 64Mi
     limits:
       memory: 128Mi
   extraArgs:
@@ -211,8 +211,8 @@ prometheus:
     # rule.
     resources:
       requests:
-        cpu: 250m
-        memory: 3Gi
+        cpu: 100m
+        memory: 4Gi
       limits:
         memory: 6Gi
     # The largest request in the cluster, so it goes on the largest node; the descheduler
@@ -316,8 +316,8 @@ alertmanager:
     # it ended up co-located with Prometheus on the 4-core node.
     resources:
       requests:
-        cpu: 25m
-        memory: 96Mi
+        cpu: 10m
+        memory: 64Mi
       limits:
         memory: 256Mi
     secrets:

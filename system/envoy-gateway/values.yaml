@@ -15,6 +15,13 @@ config:
 # one controller is down still gets its config instead of never going Ready.
 deployment:
   replicas: 2
+  envoyGateway:
+    resources:
+      requests:
+        cpu: 30m
+        memory: 192Mi
+      limits:
+        memory: 1Gi
   pod:
     # Soft: a hard spread counts a dead node as a domain and could leave the replacement Pending.
     topologySpreadConstraints:
