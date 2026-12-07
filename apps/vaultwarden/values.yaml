@@ -45,12 +45,12 @@ controllers:
           runAsGroup: 1000
         resources:
           requests:
-            cpu: 50m
-            memory: 128Mi
+            cpu: 10m
+            memory: 96Mi
           limits:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
             # shrinking request drags the limit down with it and throttles the container.
-            memory: 256Mi
+            memory: 192Mi
         # Readiness only: a liveness probe would restart every app at once on an NFS stall.
         probes:
           readiness:

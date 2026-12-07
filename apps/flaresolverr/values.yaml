@@ -16,14 +16,14 @@ controllers:
           runAsGroup: 1000
         resources:
           requests:
-            cpu: 500m
-            memory: 512Mi
+            cpu: 150m
+            memory: 1Gi
           limits:
             # No cpu limit: VPA preserves the request:limit ratio, so a lowered request drags the
             # ceiling down and throttles the container -- and solving a Cloudflare challenge is
             # exactly the burst-for-a-second workload a ceiling ruins. Same reasoning as the
             # namespace LimitRange.
-            memory: 1Gi
+            memory: 2Gi
         # Readiness only: a liveness probe would restart every app at once on an NFS stall.
         probes:
           readiness:

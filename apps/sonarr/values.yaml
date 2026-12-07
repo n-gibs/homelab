@@ -19,7 +19,7 @@ controllers:
               name: arr-api-key
         resources:
           requests:
-            cpu: 100m
+            cpu: 30m
             memory: 320Mi
           limits:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a

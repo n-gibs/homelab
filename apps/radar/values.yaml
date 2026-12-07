@@ -31,7 +31,7 @@ audit:
 # No CPU limit: VPA preserves request:limit and would throttle a shrinking request.
 resources:
   requests:
-    cpu: 50m
+    cpu: 60m
     memory: 256Mi
   limits:
     cpu: null

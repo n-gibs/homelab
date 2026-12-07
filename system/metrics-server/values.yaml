@@ -3,5 +3,8 @@ args:
   - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
 
 resources:
+  requests:
+    cpu: 30m
+    memory: 128Mi
   limits:
-    memory: 400Mi
+    memory: 256Mi
