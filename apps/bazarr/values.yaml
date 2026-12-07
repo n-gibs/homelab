@@ -18,7 +18,7 @@ controllers:
           TZ: America/Los_Angeles
         resources:
           requests:
-            cpu: 50m
+            cpu: 10m
             memory: 320Mi
           limits:
             # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a

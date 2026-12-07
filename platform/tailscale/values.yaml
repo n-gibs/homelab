@@ -14,10 +14,10 @@ operatorConfig:
       value: /tmp
   resources:
     requests:
-      cpu: 15m
-      memory: 64Mi
+      cpu: 10m
+      memory: 96Mi
     limits:
-      memory: 128Mi
+      memory: 192Mi
   hostname: homelab-operator
   defaultTags:
     - "tag:homelab"

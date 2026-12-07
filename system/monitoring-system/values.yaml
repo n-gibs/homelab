@@ -92,10 +92,10 @@ kubelet:
 prometheusOperator:
   resources:
     requests:
-      cpu: 15m
-      memory: 64Mi
+      cpu: 10m
+      memory: 96Mi
     limits:
-      memory: 128Mi
+      memory: 192Mi
   # Trivial on their own (7-day peak 0m / 20Mi each), but these two sidecars were part of
   # the seventeen requestless containers that made worker-00 look empty to the scheduler.
   prometheusConfigReloader:
@@ -110,10 +110,10 @@ kube-state-metrics:
   # 3x, not 2x: VPA's target tracks the idle working set and a full relist lands ~1.7x above it.
   resources:
     requests:
-      cpu: 15m
-      memory: 128Mi
+      cpu: 10m
+      memory: 192Mi
     limits:
-      memory: 384Mi
+      memory: 576Mi
   prometheus:
     monitor:
       relabelings:
@@ -186,7 +186,7 @@ prometheus-node-exporter:
   resources:
     requests:
       cpu: 10m
-      memory: 32Mi
+      memory: 64Mi
     limits:
       memory: 128Mi
   extraArgs:
@@ -211,8 +211,8 @@ prometheus:
     # rule.
     resources:
       requests:
-        cpu: 250m
-        memory: 3Gi
+        cpu: 100m
+        memory: 4Gi
       limits:
         memory: 6Gi
     # The largest request in the cluster, so it goes on the largest node; the descheduler
@@ -272,9 +272,9 @@ grafana:
     resources:
       requests:
         cpu: 10m
-        memory: 64Mi
-      limits:
         memory: 128Mi
+      limits:
+        memory: 256Mi
   # RWO + RollingUpdate deadlocks: the new pod waits on a volume the old pod still holds.
   deploymentStrategy:
     type: Recreate
@@ -316,8 +316,8 @@ alertmanager:
     # it ended up co-located with Prometheus on the 4-core node.
     resources:
       requests:
-        cpu: 25m
-        memory: 96Mi
+        cpu: 10m
+        memory: 64Mi
       limits:
         memory: 256Mi
     secrets:

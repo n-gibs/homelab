@@ -1,11 +1,11 @@
 # Here for one label, intel.feature.node.kubernetes.io/gpu, which system/intel-gpu-plugin selects
-# on. Chart defaults set memory limits but no requests, so these are sized against comparable
-# controllers here; master memory tracks node count. No cpu limits, per the LimitRange rule.
+# on. Chart defaults set memory limits but no requests, so these come from Radar's rightsizing;
+# master memory tracks node count. No cpu limits, per the LimitRange rule.
 master:
   resources:
     requests:
       cpu: 10m
-      memory: 64Mi
+      memory: 96Mi
     limits:
       memory: 256Mi
 
@@ -14,7 +14,7 @@ worker:
   resources:
     requests:
       cpu: 5m
-      memory: 48Mi
+      memory: 96Mi
     limits:
       memory: 192Mi
 
@@ -22,6 +22,6 @@ gc:
   resources:
     requests:
       cpu: 5m
-      memory: 32Mi
+      memory: 64Mi
     limits:
       memory: 128Mi

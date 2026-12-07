@@ -189,10 +189,10 @@ startupProbe:
 # memory is not a burst-and-idle resource. See vpa.yaml.
 resources:
   requests:
-    cpu: 250m
-    memory: 1Gi
+    cpu: 100m
+    memory: 512Mi
   limits:
-    memory: 2Gi
+    memory: 1Gi
 
 httpRoute:
   enabled: true

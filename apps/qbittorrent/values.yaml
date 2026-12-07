@@ -30,14 +30,14 @@ controllers:
           WEBUI_PORT: "8080"
         resources:
           requests:
-            cpu: 200m
-            memory: 2Gi
+            cpu: 50m
+            memory: 1Gi
           limits:
             # Spelled out because limitrange.yaml defaults an unset memory limit to 512Mi,
             # which is below the request above -- the pod would fail admission outright.
-            memory: 4Gi
-          # No cpu limit: VPA preserves the request:limit ratio, so the 200m:2 declared
-          # here became a 50m:500m pod -- a quarter of the intended ceiling.
+            memory: 2Gi
+          # No cpu limit: VPA preserves the request:limit ratio, so a declared ceiling
+          # shrinks with the request to a fraction of what was intended.
         probes:
           # TCP on an explicit port: WebUI auth lives in mutable app config, and the
           # primary service port is not reliably the WebUI. No liveness: NFS stalls.
@@ -84,7 +84,7 @@ controllers:
               - NET_ADMIN
         resources:
           requests:
-            cpu: 25m
+            cpu: 10m
             memory: 128Mi
           limits:
             memory: 256Mi

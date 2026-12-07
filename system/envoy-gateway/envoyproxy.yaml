@@ -35,8 +35,8 @@ spec:
         container:
           resources:
             requests:
-              cpu: 100m
-              memory: 512Mi
+              cpu: 30m
+              memory: 256Mi
             limits:
               memory: 1Gi
         # The CRD has no resources field for shutdown-manager; a merge patch is the only way in.
@@ -49,6 +49,8 @@ spec:
                   containers:
                     - name: shutdown-manager
                       resources:
+                        requests:
+                          memory: 128Mi
                         limits:
                           memory: 256Mi
         pod:

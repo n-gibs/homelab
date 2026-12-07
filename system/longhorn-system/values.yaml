@@ -70,3 +70,6 @@ longhornUI:
 longhornManager:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
+longhornGlobalManager:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }

@@ -3,7 +3,7 @@ controllerManager:
     resources:
       requests:
         cpu: 10m
-        memory: 128Mi
+        memory: 96Mi
       limits:
         cpu: null
-        memory: 256Mi
+        memory: 192Mi

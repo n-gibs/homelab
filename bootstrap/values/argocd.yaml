@@ -11,8 +11,8 @@ server:
   # wins in YAML, which drops everything below it.
   resources:
     requests:
-      cpu: 50m
-      memory: 128Mi
+      cpu: 10m
+      memory: 96Mi
   service:
     annotations:
       gethomepage.dev/enabled: "true"
@@ -40,26 +40,26 @@ controller:
   # rebalances afterwards. Requests only — a limit here throttles or OOMKills a live sync.
   resources:
     requests:
-      cpu: 200m
+      cpu: 50m
       memory: 768Mi
 
 repoServer:
   resources:
     requests:
-      cpu: 100m
+      cpu: 30m
       memory: 192Mi
 
 redis:
   resources:
     requests:
-      cpu: 25m
+      cpu: 10m
       memory: 64Mi
 
 dex:
   resources:
     requests:
       cpu: 10m
-      memory: 128Mi
+      memory: 64Mi
 
 applicationSet:
   resources:
@@ -71,7 +71,7 @@ notifications:
   resources:
     requests:
       cpu: 10m
-      memory: 128Mi
+      memory: 192Mi
 
 configs:
   params:

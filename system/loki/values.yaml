@@ -48,9 +48,10 @@ loki:
 sidecar:
   resources:
     requests:
-      memory: 64Mi
-    limits:
+      cpu: 10m
       memory: 128Mi
+    limits:
+      memory: 256Mi
   rules:
     folderAnnotation: k8s-sidecar-target-directory
 
@@ -71,11 +72,11 @@ singleBinary:
   # ceiling off its 63m target.
   resources:
     requests:
-      cpu: 100m
-      memory: 384Mi
+      cpu: 50m
+      memory: 768Mi
     # 3x, not 2x: compaction and wide queries run ~1.7x above VPA's idle-tracking target.
     limits:
-      memory: 1152Mi
+      memory: 2304Mi
 
 gateway:
   enabled: false
@@ -104,6 +105,7 @@ bloomGateway: { replicas: 0 }
 lokiCanary:
   resources:
     requests:
+      cpu: 10m
       memory: 64Mi
     limits:
       memory: 128Mi

@@ -47,8 +47,8 @@ valkey:
             runAsGroup: 1000
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 10m
+              memory: 64Mi
             limits:
               memory: 256Mi
 
@@ -66,7 +66,7 @@ machine-learning:
         main:
           resources:
             requests:
-              cpu: 100m
+              cpu: 30m
               memory: 512Mi
             limits:
               # Memory only, for the same VPA ratio reason as the server.
@@ -90,12 +90,12 @@ server:
             runAsGroup: 1000
           resources:
             requests:
-              cpu: 50m
-              memory: 2Gi
+              cpu: 10m
+              memory: 1536Mi
             limits:
               # Memory only. No cpu limit: VPA preserves the request:limit ratio, so a
               # shrinking request drags the limit down with it and throttles the container.
-              memory: 4Gi
+              memory: 3Gi
   route:
     main:
       annotations:

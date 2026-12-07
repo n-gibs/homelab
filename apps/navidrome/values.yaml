@@ -35,7 +35,7 @@ controllers:
         # 300m ceiling that throttled 13% of periods during a library scan (2026-08-12).
         resources:
           requests:
-            cpu: 50m
+            cpu: 10m
             memory: 128Mi
           limits:
             memory: 256Mi

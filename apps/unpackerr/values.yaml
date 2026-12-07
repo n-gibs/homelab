@@ -25,12 +25,12 @@ controllers:
               name: unpackerr-api-keys
         resources:
           requests:
-            cpu: 25m
-            memory: 128Mi
+            cpu: 10m
+            memory: 64Mi
           # No cpu limit: VPA preserves the request:limit ratio, so a 15m target leaves a
           # 300m ceiling. Memory limit stays — memory is not burst-and-idle.
           limits:
-            memory: 256Mi
+            memory: 128Mi
 
 service:
   main:
