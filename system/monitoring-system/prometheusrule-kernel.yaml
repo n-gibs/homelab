@@ -28,9 +28,10 @@ spec:
               running kernel {{ $labels.release }}. Processes in one container can no longer
               signal each other, so Postgres stops waking its own workers and CNPG clusters
               fill their connection slots. Check `journalctl -k | grep 'operation="signal"'`
-              for the peer label: ansible/roles/common loads a containerd profile that allows
-              only `cri-containerd.apparmor.d//&unconfined`. To roll the node back, boot the
-              previous kernel once with `grub-reboot`.
+              for the peer label: ansible/roles/common loads a containerd profile whose only
+              stacked peers are `cri-containerd.apparmor.d//&unconfined` and
+              `chromium//&cri-containerd.apparmor.d`, so a new peer needs its own rule. To roll
+              the node back, boot the previous kernel once with `grub-reboot`.
 
         # A missing or stale feed silences the alert above, and with it kured's brake. A failing
         # timer leaves the last value in place, so staleness needs its own check. Scoped to the
