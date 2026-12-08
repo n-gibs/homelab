@@ -4,22 +4,20 @@ k3s homelab on HP ProDesk Mini PCs. Ansible provisioning, ArgoCD GitOps.
 
 ## Postmortems and design decisions
 
-Eight writeups covering the failures and the decisions they forced. Each records the
-evidence behind a choice rather than instructions to repeat it.
+Three outages, one near miss, and the decision behind the storage layout. Each records the evidence
+behind a choice rather than instructions to repeat it.
 
 | Writeup | What it covers |
 |---------|----------------|
-| [DNS outage follow-ups](docs/archive/post-outage-followups.md) | The cluster lost DNS and nobody noticed for an hour. Six follow-ups, five closed: a dead-man's switch that sits outside the blast radius, CoreDNS HA, alert escalation, and two node faults found while investigating. |
-| [Choosing Longhorn](docs/archive/longhorn-evaluation.md) | Why replicated block storage beat migrating the arrs to Postgres, and why doing nothing was a baseline worth arguing against. |
-| [A drive idling at 61C](docs/archive/hdd-running-hot.md) | The 12TB disk ran 4C from its ceiling under no load. The fanless enclosure caused it, not the workload. |
-| [Rack-mounting that drive](docs/archive/hdd-rack-mount.md) | The shuck-and-mount runbook, staged so each part could be ordered before the step that needed it. |
-| [One server to 3-node HA](docs/archive/g6-migration.md) | Converting the control plane, and why worker-01 carries a label instead of a taint. |
-| [worker-02 down for four hours](docs/audits/2026-08-17-node-failure-resilience.md) | The cluster survived because the right two nodes stayed up. The audit that followed found losing worker-01 instead would have been a full outage; several findings have since been fixed. |
 | [Kernel 7.0.0-43 wedged Postgres](docs/archive/apparmor-stacked-peer-outage.md) | A power cut booted a kernel whose AppArmor denied in-container signals, and all four CNPG clusters stopped answering. Why the fix is our own containerd profile, and why it outlives the upstream fix. |
+| [DNS outage follow-ups](docs/archive/post-outage-followups.md) | The cluster lost DNS and nobody noticed for an hour. Six follow-ups, five closed: a dead-man's switch that sits outside the blast radius, CoreDNS HA, alert escalation, and two node faults found while investigating. |
 | [Socket LB broke Tailscale](docs/archive/socketlb-tailscale-outage.md) | Forwarded tailnet packets skipped Cilium's service translation, and remote access failed only when the subnet router shared a node with the VIP. |
+| [worker-02 down for four hours](docs/audits/2026-08-17-node-failure-resilience.md) | The cluster survived because the right two nodes stayed up. The audit that followed found losing worker-01 instead would have been a full outage; several findings have since been fixed. |
+| [Choosing Longhorn](docs/archive/longhorn-evaluation.md) | Why replicated block storage beat migrating the arrs to Postgres, and why doing nothing was a baseline worth arguing against. |
 
 Storage, secrets and alerting each carry their own README next to the manifests. The
-[archive index](docs/archive/README.md) lists the shipped design specs behind each feature.
+[archive index](docs/archive/README.md) lists every other writeup, including the G6 migration and
+the 12TB drive's heat investigation, and the shipped design specs behind each feature.
 
 In-flight projects are tracked in [Linear](https://linear.app/nik-homelab) (team `HOM`), one
 issue per step. The reasoning behind each stays in `docs/`.
