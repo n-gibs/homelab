@@ -22,9 +22,11 @@ spec:
           cpu: 4
           memory: 4Gi
       - containerName: gluetun
+        # Spikes between scrapes have OOM-killed it at a VPA-shrunk limit.
+        # The 1:2 request:limit ratio turns this 128Mi floor into a 256Mi limit.
         minAllowed:
           cpu: 10m
-          memory: 32Mi
+          memory: 128Mi
         maxAllowed:
           cpu: 500m
           memory: 512Mi
