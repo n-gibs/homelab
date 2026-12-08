@@ -33,10 +33,10 @@ node-failure durability. Everything else keeps SQLite on a replicated Longhorn v
 
 Storage classes are chosen per volume, never by default. `longhorn` (`system/longhorn-system`)
 holds anything stateful — SQLite config volumes and app trees — replicated twice, so losing a node
-degrades a volume instead of taking it offline. `nfs` carries bulk data shared between pods, backed
-by the USB disk on worker-01. `local-path` remains the cluster default but is now used only by the
-CNPG clusters above, where replicating again at the block layer would double write amplification to
-solve a solved problem, and by Jellyfin, whose pin to worker-01 is what gives it QuickSync. See
+degrades a volume instead of taking it offline. `nfs` carries bulk data shared between pods, served
+by the TrueNAS box at `192.168.30.144` from `/mnt/storage/data`. `local-path` remains the cluster
+default, but only the CNPG clusters above use it: replicating again at the block layer would double
+write amplification to solve a solved problem. See
 [`system/longhorn-system/README.md`](system/longhorn-system/README.md) for the settings that fail
 silently, the measured fsync cost, and the runbook for migrating a volume.
 
@@ -52,36 +52,23 @@ Observability is kube-prometheus-stack (`system/monitoring-system`) plus Loki + 
 | Hostname | Hardware | CPU | RAM | Storage | Role | IP |
 |----------|----------|-----|-----|---------|------|-----|
 | worker-00 | HP ProDesk Mini G4 | i3-8100T (8th gen, 4C/4T) | 16GB | 128GB NVMe | k3s server + worker (schedulable) | 192.168.30.129 |
-| worker-01 | HP ProDesk Mini G9 | i5-12500T (12th gen, 6C/12T) | 24GB | 512GB NVMe + 12TB USB HDD | k3s server + worker, media workloads (label, no taint) | 192.168.30.194 |
-| worker-02 | HP ProDesk Mini G6 | i5-10500T (10th gen, 6C/12T) | 16GB | 256GB NVMe | k3s server + worker (schedulable) | 192.168.30.136 |
+| worker-01 | HP ProDesk Mini G9 | i5-12500T (12th gen, 6C/12T) | 24GB | 512GB NVMe | k3s server + worker, Jellyfin (`homelab.io/media`), ingress announcer (`homelab.io/ingress`), no taint | 192.168.30.194 |
+| worker-02 | HP ProDesk Mini G6 | i5-10500T (10th gen, 6C/12T) | 16GB | 256GB NVMe | k3s server + worker, failover ingress announcer (`homelab.io/ingress`) | 192.168.30.136 |
 
-worker-01 is the largest node in the cluster on every axis, which is why media lands there and why
-it hosts the NFS export. worker-00 is the smallest — 4 cores, no hyperthreading — and is the first
-node to feel scheduling pressure.
+worker-01 is the largest node on every axis, and its iGPU is the strongest transcoder in the
+cluster. worker-00 is the smallest (4 cores, no hyperthreading) and feels scheduling pressure first.
 
-All 3 nodes are k3s server+worker (HA etcd control plane) and all 3 are normal scheduling candidates. G9 (worker-01) carries a `homelab.io/media=true` label so media apps select it via nodeSelector; it has no taint, so generic workloads use its spare capacity too. See [`docs/archive/g6-migration.md`](docs/archive/g6-migration.md) for the migration details.
+All 3 nodes are k3s server+worker (HA etcd control plane) and all 3 are normal scheduling
+candidates. Only Jellyfin selects worker-01's `homelab.io/media=true` label, for hardware
+transcoding; the node has no taint, so generic workloads use its spare capacity too. See
+[`docs/archive/g6-migration.md`](docs/archive/g6-migration.md) for the migration details.
 
-**Planned: move the 12TB drive to a dedicated NAS.** Today the 12TB USB disk hangs off worker-01,
-which makes that one node both the NFS server and the busiest workload host — a single point of
-failure for every `nfs` PVC. Moving it to a NAS separates storage from compute: the NFS server
-address stops being a node IP and worker-01 becomes an ordinary (if large) media node. The NAS is
-up at `192.168.30.144`, exporting `/mnt/storage/data`; the cutover is tracked in
-[`docs/nas-migration-checklist.md`](docs/nas-migration-checklist.md). This no longer bears on the
-arrs' config volumes — see below.
+`homelab.io/ingress=true` marks the nodes that may answer ARP for `192.168.30.200` and the nodes
+that run an Envoy proxy. Keep the two selectors identical: a proxy on the announcing node is what
+preserves the client IP.
 
-Scheduling changes with it. Today 14 apps carry a hard `nodeSelector` on `homelab.io/media=true`,
-which pins them to worker-01 whether or not they need it. Once storage is off the node, only
-**Jellyfin** should still favour worker-01 — the i5-12500T is much the strongest transcoder in the
-cluster — and it should be a *preference* (`preferredDuringSchedulingIgnoredDuringExecution` node
-affinity), not a hard pin, so it can still start if that node is down. Everything else drops the
-selector and schedules freely.
-
-Jellyfin's config PVC stays `local-path`, pinning it to whichever node it was provisioned on
-regardless of the selector — its pin is what gives it `/dev/dri` QuickSync access on worker-01, not
-an artifact of the storage layout, and it's the one PVC below that a NAS move doesn't change.
-Everything else that used to make this a two-move problem no longer applies: the arrs' config
-PVCs moved to Longhorn on 2026-08-13 (see [`system/longhorn-system/README.md`](system/longhorn-system/README.md)),
-so they're no longer pinned to a node at all.
+The 12TB drive that used to hang off worker-01 now sits in the NAS as one half of a ZFS mirror.
+[`docs/nas-migration-checklist.md`](docs/nas-migration-checklist.md) records the cutover.
 
 ---
 
@@ -149,12 +136,15 @@ Ubuntu Server 26.04 LTS — installed manually from USB.
 ```
 apps/           # user-facing applications (arr stack, jellyfin, immich, nextcloud, vaultwarden, etc.)
 platform/       # cluster platform services (sealed-secrets, tailscale, cloudnative-pg, renovate)
-system/         # low-level cluster infrastructure (cert-manager, coredns, envoy-gateway,
-                #   external-dns, infisical, infisical-operator, kube-system, longhorn-system,
-                #   metrics-server, nfs-provisioner, vpa, monitoring-system, loki, alloy)
+system/         # low-level cluster infrastructure (alloy, blackbox-exporter, cert-manager,
+                #   coredns, descheduler, envoy-gateway, external-dns, infisical,
+                #   infisical-operator, intel-gpu-plugin, kube-system, kured, loki,
+                #   longhorn-system, metrics-server, monitoring-system, nfs-provisioner,
+                #   node-feature-discovery, vpa)
 bootstrap/      # one-time helmfile bootstrap (Cilium, ArgoCD, root ApplicationSet)
 ansible/        # node provisioning (Ubuntu install, k3s setup) — see ansible/README.md
 config/         # manifests rendered from templates by `just build-config` (gitignored)
+opnsense/       # metrics script the firewall runs for Prometheus; the firewall itself is not managed here
 secrets/        # registry.tsv for the two `just seal` rows; values are gitignored
 docs/           # docs/audits/ current investigations, docs/archive/ shipped work kept for the "why"
 ```
