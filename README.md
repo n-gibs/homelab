@@ -4,7 +4,7 @@ k3s homelab on HP ProDesk Mini PCs. Ansible provisioning, ArgoCD GitOps.
 
 ## Postmortems and design decisions
 
-Five writeups covering the failures and the decisions they forced. Each records the
+Eight writeups covering the failures and the decisions they forced. Each records the
 evidence behind a choice rather than instructions to repeat it.
 
 | Writeup | What it covers |
@@ -14,6 +14,9 @@ evidence behind a choice rather than instructions to repeat it.
 | [A drive idling at 61C](docs/archive/hdd-running-hot.md) | The 12TB disk ran 4C from its ceiling under no load. The fanless enclosure caused it, not the workload. |
 | [Rack-mounting that drive](docs/archive/hdd-rack-mount.md) | The shuck-and-mount runbook, staged so each part could be ordered before the step that needed it. |
 | [One server to 3-node HA](docs/archive/g6-migration.md) | Converting the control plane, and why worker-01 carries a label instead of a taint. |
+| [worker-02 down for four hours](docs/audits/2026-08-17-node-failure-resilience.md) | The cluster survived because the right two nodes stayed up. The audit that followed found losing worker-01 instead would have been a full outage; several findings have since been fixed. |
+| [Kernel 7.0.0-43 wedged Postgres](docs/archive/apparmor-stacked-peer-outage.md) | A power cut booted a kernel whose AppArmor denied in-container signals, and all four CNPG clusters stopped answering. Why the fix is our own containerd profile, and why it outlives the upstream fix. |
+| [Socket LB broke Tailscale](docs/archive/socketlb-tailscale-outage.md) | Forwarded tailnet packets skipped Cilium's service translation, and remote access failed only when the subnet router shared a node with the VIP. |
 
 Storage, secrets and alerting each carry their own README next to the manifests. The
 [archive index](docs/archive/README.md) lists the shipped design specs behind each feature.
