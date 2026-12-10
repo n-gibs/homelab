@@ -22,7 +22,7 @@ controllers:
         # renovate: datasource=github-releases depName=linuxserver/docker-qbittorrent versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)_v[\d.]+-ls(?<build>\d+)$
         image:
           repository: lscr.io/linuxserver/qbittorrent
-          tag: 5.3.1_v2.1.3-ls491
+          tag: 5.3.1_v2.1.3-ls492
         env:
           PUID: "1000"
           PGID: "1000"
