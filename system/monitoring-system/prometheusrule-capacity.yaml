@@ -1,0 +1,53 @@
+# Replaces the chart's KubeMemoryOvercommit, which assumes every request on the lost node must
+# reschedule. DaemonSet pods die with their node, and CNPG instances (local-path) and Longhorn
+# instance-managers are bound to it, so they are subtracted from that node's share. Totals only:
+# a single request too large for any surviving node's free space would still not fit.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: capacity
+  namespace: monitoring-system
+  labels:
+    release: monitoring-system
+spec:
+  groups:
+    - name: capacity
+      rules:
+        - alert: NodeLossMemoryOvercommit
+          expr: |
+            sum by (node) (kube_node_status_allocatable{job="kube-state-metrics", resource="memory"})
+            - (
+                sum by (node) (
+                  cluster:namespace:pod_memory:active:kube_pod_container_resource_requests
+                  * on (namespace, pod) group_left ()
+                  max by (namespace, pod) (kube_pod_owner{job="kube-state-metrics", owner_kind=~"DaemonSet|Cluster|InstanceManager"})
+                )
+                or sum by (node) (kube_node_status_allocatable{job="kube-state-metrics", resource="memory"}) * 0
+              )
+            + scalar(
+                sum(cluster:namespace:pod_memory:active:kube_pod_container_resource_requests)
+                - sum(kube_node_status_allocatable{job="kube-state-metrics", resource="memory"})
+              )
+            > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Losing {{ $labels.node }} would leave memory requests unschedulable
+            description: >-
+              If {{ $labels.node }} went down, the pods that would have to reschedule would
+              request {{ $value | humanize1024 }}B more memory than the surviving nodes can
+              allocate. Some of them would stay Pending until the node came back.
+
+        # Without this series the rule above evaluates to NaN and never fires.
+        - alert: NodeLossMemoryOvercommitBlind
+          expr: absent(cluster:namespace:pod_memory:active:kube_pod_container_resource_requests)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: NodeLossMemoryOvercommit has no input and cannot fire
+            description: >-
+              The kube-prometheus-stack recording rule
+              cluster:namespace:pod_memory:active:kube_pod_container_resource_requests
+              is missing. Either a chart bump renamed it or kube-state-metrics is down.

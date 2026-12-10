@@ -5,6 +5,8 @@
 defaultRules:
   disabled:
     KubeJobFailed: true
+    # Replaced by NodeLossMemoryOvercommit in prometheusrule-capacity.yaml.
+    KubeMemoryOvercommit: true
 
 # k3s doesn't expose these endpoints
 kubeControllerManager:
