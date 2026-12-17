@@ -1,4 +1,4 @@
 chartName: cert-manager
 chartRepo: https://charts.jetstack.io
-chartVersion: v1.21.3
+chartVersion: v1.22.0
 syncWave: "2"
