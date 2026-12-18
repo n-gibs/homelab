@@ -1,3 +1,4 @@
+{{- if eq .Values.cluster "k3s" }}
 ---
 # Own Application rather than the `system` ApplicationSet, same exception as coredns-ha:
 # the generator builds a Helm source from app.yaml, and this is kustomize. Wave 2, after
@@ -26,3 +27,4 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+{{- end }}

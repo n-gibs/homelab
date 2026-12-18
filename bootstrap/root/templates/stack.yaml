@@ -21,6 +21,18 @@ spec:
           spec:
             destination: {}
             project: ""
+      selector:
+        matchExpressions:
+          {{- if eq $.Values.cluster "k3s" }}
+          # NotIn also matches files with no `cluster` key.
+          - {key: cluster, operator: NotIn, values: [talos, moving]}
+          {{- else }}
+          - {key: cluster, operator: In, values: [talos, both]}
+          {{- end }}
+  # Moving an app between clusters drops it from an ApplicationSet. Without this, that
+  # deletes its resources, CNPG's local-path volumes included.
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   template:
     metadata:
       name: '{{`{{path.basename}}`}}'
@@ -38,6 +50,8 @@ spec:
           helm:
             valueFiles:
               - $values/{{`{{path}}`}}/values.yaml
+              - $values/{{`{{path}}`}}/values-{{ $.Values.cluster }}.yaml
+            ignoreMissingValueFiles: true
         - repoURL: {{ $.Values.gitops.repo }}
           targetRevision: {{ $.Values.gitops.revision }}
           ref: values
@@ -45,7 +59,7 @@ spec:
           targetRevision: {{ $.Values.gitops.revision }}
           path: '{{`{{path}}`}}'
           directory:
-            exclude: '{app.yaml,values.yaml}'
+            exclude: '{{ include "root.exclude" $ }}'
       syncPolicy:
         automated:
           prune: true
