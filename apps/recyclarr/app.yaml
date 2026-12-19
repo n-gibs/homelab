@@ -1,4 +1,4 @@
 # renovate: datasource=docker depName=ghcr.io/recyclarr/charts/recyclarr
 chartName: recyclarr
 chartRepo: ghcr.io/recyclarr/charts
-chartVersion: 9.1.0
+chartVersion: 9.2.0
