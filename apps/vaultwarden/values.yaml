@@ -13,7 +13,7 @@ controllers:
         # renovate: datasource=docker depName=vaultwarden/server
         image:
           repository: vaultwarden/server
-          tag: 1.37.5
+          tag: 1.38.0
         env:
           DOMAIN: "https://vault.nik-homelab.dev"
           # Non-root cannot bind 80; the Service keeps port 80 so the route is unchanged.
