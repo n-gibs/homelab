@@ -35,9 +35,11 @@ spec:
   resourcePolicy:
     containerPolicies:
       - containerName: "*"
+        controlledValues: RequestsOnly
         minAllowed:
           cpu: 10m
           memory: 512Mi
         maxAllowed:
           cpu: 2
-          memory: 4Gi
+          # Matches the container limit, which this VPA no longer raises.
+          memory: 3Gi

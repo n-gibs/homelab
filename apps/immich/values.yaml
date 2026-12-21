@@ -62,6 +62,17 @@ machine-learning:
           runAsNonRoot: true
           runAsUser: 1000
           runAsGroup: 1000
+        # A bulk upload loads the server and ML together; on one node they can crowd out etcd and Postgres.
+        affinity:
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: immich
+                      app.kubernetes.io/name: server
       containers:
         main:
           resources:
@@ -69,7 +80,8 @@ machine-learning:
               cpu: 30m
               memory: 512Mi
             limits:
-              # Memory only, for the same VPA ratio reason as the server.
+              # Safe to cap here: this VPA is RequestsOnly, so it leaves limits alone.
+              cpu: 2
               memory: 3Gi
   # Models re-download from Hugging Face (~1 GB) whenever the pod is recreated.
   persistence:
