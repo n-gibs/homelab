@@ -25,6 +25,9 @@ kind: VerticalPodAutoscaler
 metadata:
   name: immich-machine-learning
   namespace: immich
+  annotations:
+    # RequestsOnly must land before the Deployment, or the new pod is admitted with scaled limits.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   targetRef:
     apiVersion: apps/v1
