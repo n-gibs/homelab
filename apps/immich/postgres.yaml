@@ -19,11 +19,7 @@ spec:
     extensions:
       - name: vchord
         image:
-          reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
-        dynamic_library_path:
-          - /usr/lib/postgresql/18/lib
-        extension_control_path:
-          - /usr/share/postgresql/18/
+          reference: ghcr.io/pgsty/cnpg/vchord:1.5.0-18
 
   # "required" rather than CNPG's default "preferred", which a node penalty can outweigh and
   # land two instances together. local-path PVCs already pin each instance to its node
@@ -60,3 +56,5 @@ spec:
       ensure: present
     - name: vchord
       ensure: present
+      # Keep in step with the image. Immich can't run ALTER EXTENSION itself: its user isn't a superuser.
+      version: "1.5.0"
