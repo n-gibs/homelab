@@ -7,7 +7,7 @@ controllers:
         # unaffected: its own values section pins its image explicitly.
         # renovate: datasource=github-releases depName=immich-app/immich versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
         image:
-          tag: v3.4.3
+          tag: v4.0.1
         env:
           # v3.4.2 builds the metrics exporter URL from IMMICH_HOST unbracketed, so the
           # default "::" makes 8081/8082 answer 400 (immich#33466). Drop on v3.4.3+.
