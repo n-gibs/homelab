@@ -33,6 +33,7 @@ spec:
         - https://infisical.nik-homelab.dev
         - https://lidarr.nik-homelab.dev
         - https://navidrome.nik-homelab.dev
+        - https://opencloud.nik-homelab.dev
         - https://prowlarr.nik-homelab.dev
         - https://qbittorrent.nik-homelab.dev
         - https://radar.nik-homelab.dev

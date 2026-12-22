@@ -1,0 +1,106 @@
+# Restarts OpenCloud so its backup initContainer archives a stopped instance, then fails unless
+# that archive was written. CronJobJobFailed and CronJobNotSucceeding in monitoring-system alert
+# on this job. Not named -db-backup: BackupCronJobMissing counts those, see prometheusrule.yaml.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: opencloud-backup
+  namespace: opencloud
+spec:
+  # Before kured's 03:00 reboot window: a drain would fail this job.
+  schedule: "30 1 * * *"
+  timeZone: America/Los_Angeles
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A retry is another restart, so wait for the next night instead.
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: opencloud-backup
+        spec:
+          restartPolicy: Never
+          serviceAccountName: opencloud-backup
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: restart
+              image: docker.io/alpine/kubectl:1.36.4
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  # With the NAS down this write fails or hangs, before OpenCloud is stopped.
+                  mkdir -p /backups/opencloud
+                  touch /backups/opencloud/.last-run
+                  kubectl rollout restart deployment/opencloud
+                  kubectl rollout status deployment/opencloud --timeout=10m
+                  log="$(kubectl logs deployment/opencloud -c backup)"
+                  echo "$log"
+                  echo "$log" | grep -q '^wrote ' || { echo "no backup written" >&2; exit 1; }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: backups
+              nfs:
+                server: 192.168.30.144
+                path: /mnt/storage/data/backups
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opencloud-backup
+  namespace: opencloud
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opencloud-backup
+  namespace: opencloud
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["opencloud"]
+    verbs: ["get", "list", "watch", "patch"]
+  # kubectl logs deployment/... finds the pod through its labels.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opencloud-backup
+  namespace: opencloud
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: opencloud-backup
+subjects:
+  - kind: ServiceAccount
+    name: opencloud-backup
+    namespace: opencloud

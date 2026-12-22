@@ -1,0 +1,169 @@
+controllers:
+  main:
+    strategy: Recreate
+    # Unset, so git does not own the field and a restore can scale to 0 without selfHeal
+    # reverting it. Kubernetes defaults it to 1.
+    replicas: null
+    pod:
+      # OpenCloud's own shutdown can take 45s, and a killed one makes an unclean backup.
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # Not the image's 1000: the media apps run as that on the same NAS share, and could read
+        # or delete the backups.
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    initContainers:
+      # OpenCloud must be stopped for a consistent backup, and here it is (see data-pvc.yaml).
+      # A failed archive must not keep the app down: backup-cronjob.yaml reads this log and
+      # fails instead. Debian because busybox tar drops the xattrs that hold file metadata.
+      backup:
+        image:
+          repository: docker.io/library/debian
+          tag: 13.8-slim
+        command:
+          - /bin/bash
+          - -c
+          - |
+            set -uo pipefail
+            umask 077
+            if [[ ! -f /data/config/opencloud.yaml ]]; then
+              echo "no config yet, nothing to back up"
+              exit 0
+            fi
+            dest=/backups/opencloud
+            out="$dest/opencloud-$(date +%Y%m%d-%H%M%S).tar.gz"
+            prev="$(ls -1 "$dest"/opencloud-*.tar.gz 2>/dev/null | tail -1)"
+            if mkdir -p "$dest" \
+              && tar --xattrs --xattrs-include='user.*' --exclude=./lost+found \
+                -C /data -czf "$out.tmp" . \
+              && gzip -t "$out.tmp" \
+              && mv "$out.tmp" "$out"; then
+              size="$(stat -c %s "$out")"
+              # A lost volume comes back as a healthy, empty instance. Without this, its
+              # archives would push out the good ones.
+              if [[ -n "$prev" ]] && (( size * 2 < $(stat -c %s "$prev") )); then
+                echo "BACKUP SHRANK: $out is under half of $prev, nothing pruned" >&2
+                exit 0
+              fi
+              echo "wrote $out ($size bytes)"
+              find "$dest" -name 'opencloud-*' -mtime +14 -delete
+            else
+              echo "BACKUP FAILED, starting OpenCloud without one" >&2
+              rm -f "$out.tmp"
+            fi
+            exit 0
+        securityContext: &locked
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+    containers:
+      app:
+        image:
+          repository: docker.io/opencloudeu/opencloud
+          tag: 9.1.2
+        # init writes a config with random secrets once, and fails harmlessly when one exists.
+        command: ["/bin/sh", "-c", "opencloud init || true; exec opencloud server"]
+        env:
+          OC_URL: https://opencloud.nik-homelab.dev
+          # Envoy terminates TLS.
+          PROXY_TLS: "false"
+          OC_INSECURE: "false"
+          # On the data volume, so one archive holds config, metadata and blobs together.
+          OC_CONFIG_DIR: /var/lib/opencloud/config
+          IDM_CREATE_DEMO_USERS: "false"
+          # Read on first start only. Changing it later in Infisical does nothing.
+          IDM_ADMIN_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: opencloud-admin
+                key: PASSWORD
+        securityContext: *locked
+        resources:
+          requests:
+            cpu: 50m
+            memory: 512Mi
+          limits:
+            memory: 1Gi
+        # Served by the frontend, which starts last: the IDP answers about a second earlier,
+        # while files still return 502. /healthz is on the debug port, which also serves a
+        # config dump, so that stays on localhost. Readiness only, like the other apps.
+        probes:
+          readiness:
+            enabled: true
+            type: HTTP
+            path: /status.php
+            port: 9200
+            spec:
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 9200
+
+route:
+  main:
+    annotations:
+      gethomepage.dev/enabled: "true"
+      gethomepage.dev/name: "OpenCloud"
+      gethomepage.dev/description: "Document sync"
+      gethomepage.dev/group: "Personal"
+      gethomepage.dev/icon: "open-cloud.png"
+      gethomepage.dev/href: "https://opencloud.nik-homelab.dev"
+    enabled: true
+    kind: HTTPRoute
+    hostnames:
+      - opencloud.nik-homelab.dev
+    parentRefs:
+      - name: homelab
+        namespace: envoy-gateway-system
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: http
+        # Uploads arrive in 10 MB chunks, but a download is one response, and Envoy's
+        # default 15s would cut it off on a slow link.
+        timeouts:
+          request: 3600s
+
+persistence:
+  data:
+    existingClaim: opencloud-data
+    advancedMounts:
+      main:
+        backup:
+          - path: /data
+            readOnly: true
+        app:
+          - path: /var/lib/opencloud
+  backups:
+    type: nfs
+    server: 192.168.30.144
+    path: /mnt/storage/data/backups
+    advancedMounts:
+      main:
+        backup:
+          - path: /backups
+  tmp:
+    type: emptyDir
+    advancedMounts:
+      main:
+        app:
+          - path: /tmp
