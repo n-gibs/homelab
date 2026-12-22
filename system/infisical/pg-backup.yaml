@@ -6,6 +6,8 @@ metadata:
 spec:
   accessModes:
     - ReadWriteMany
+  # fsGroup does not apply to NFS: a recreated claim needs `chown 26:102` and
+  # `chmod 0700` on the NAS folder, or other apps can delete the dumps.
   storageClassName: nfs
   resources:
     requests:
@@ -32,6 +34,11 @@ spec:
             app.kubernetes.io/name: infisical-db-backup
         spec:
           restartPolicy: OnFailure
+          securityContext:
+            # The image's own uid and gid, pinned: the 0700 backup folder is owned by them.
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 102
           containers:
             - name: pg-dump
               image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
@@ -53,11 +60,16 @@ spec:
                 - -c
                 - |
                   set -euo pipefail
+                  umask 077
                   out="/backup/infisical-$(date +%Y%m%d-%H%M%S).dump"
                   pg_dump -d app -Fc -f "$out"
                   echo "wrote $out ($(stat -c %s "$out") bytes)"
                   find /backup -name 'infisical-*.dump' -mtime +14 -delete
                   echo "retained: $(ls -1 /backup/infisical-*.dump | wc -l) dumps"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               volumeMounts:
                 - name: backup
                   mountPath: /backup
