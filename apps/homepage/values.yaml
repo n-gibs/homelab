@@ -67,11 +67,6 @@ env:
       secretKeyRef:
         name: arr-api-keys
         key: BAZARR_API_KEY
-  - name: HOMEPAGE_VAR_NEXTCLOUD_TOKEN
-    valueFrom:
-      secretKeyRef:
-        name: nextcloud-token
-        key: NEXTCLOUD_TOKEN
   - name: HOMEPAGE_VAR_ARGOCD_API_KEY
     valueFrom:
       secretKeyRef:
@@ -131,7 +126,7 @@ config:
     headerStyle: boxedWidgets
     target: _blank
     statusStyle: dot
-    # Off so link-only tiles (Bazarr, Prowlarr, Cleanuparr, Nextcloud, Vaultwarden,
+    # Off so link-only tiles (Bazarr, Prowlarr, Cleanuparr, Vaultwarden,
     # Longhorn, Infisical) collapse to one row instead of matching the tallest widget
     # card in the group. Rows go ragged in exchange.
     useEqualHeights: false

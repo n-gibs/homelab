@@ -27,7 +27,7 @@ issue per step. The reasoning behind each stays in `docs/`.
 k3s + Cilium (VXLAN) + ArgoCD (GitOps) + Envoy Gateway + cert-manager + Infisical + Longhorn (replicated block storage) + CloudNativePG (Postgres) + Tailscale (in-cluster subnet router for remote access to services — not used for node SSH)
 
 Apps keep state one of two ways. Anything that speaks Postgres and warrants it runs on a
-CloudNativePG cluster (`platform/cloudnative-pg`) — Immich, Nextcloud, Infisical and Vaultwarden
+CloudNativePG cluster (`platform/cloudnative-pg`) — Immich, Infisical and Vaultwarden
 each have a 3-instance cluster, where streaming replication rather than the volume provides
 node-failure durability. Everything else keeps SQLite on a replicated Longhorn volume.
 `.claude/commands/add-app.md` carries the decision rule for new apps.
@@ -135,7 +135,7 @@ Ubuntu Server 26.04 LTS — installed manually from USB.
 ## Repo Structure
 
 ```
-apps/           # user-facing applications (arr stack, jellyfin, immich, nextcloud, vaultwarden, etc.)
+apps/           # user-facing applications (arr stack, jellyfin, immich, opencloud, vaultwarden, etc.)
 platform/       # cluster platform services (sealed-secrets, tailscale, cloudnative-pg, renovate)
 system/         # low-level cluster infrastructure (alloy, blackbox-exporter, cert-manager,
                 #   coredns, descheduler, envoy-gateway, external-dns, infisical,

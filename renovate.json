@@ -25,7 +25,7 @@
       "minimumReleaseAge": "3 hours"
     },
     {
-      "description": "One PR per app directory, so a chart bump and the image bump it pairs with land together. This also keeps Nextcloud, which cannot skip majors, out of any batch.",
+      "description": "One PR per app directory, so a chart bump and the image bump it pairs with land together.",
       "matchManagers": ["custom.regex", "helm-values"],
       "matchFileNames": ["**/app.yaml", "**/values.yaml"],
       "groupName": "{{parentDir}}",

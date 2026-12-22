@@ -5,9 +5,8 @@ whichever node `local-path` provisioned them on. Chart from
 `https://charts.longhorn.io`, deployed as `system/longhorn-system` at sync wave 1
 (same wave as `nfs-provisioner`). All three nodes are storage nodes.
 
-Eight volumes are on it: sonarr, radarr, lidarr, prowlarr, bazarr, navidrome,
-cleanuparr configs, and `nextcloud-html-longhorn` (the PHP app tree, not
-Nextcloud's data directory). Jellyfin's config PVC is deliberately **not** here —
+It holds the sonarr, radarr, lidarr, prowlarr, bazarr, navidrome and cleanuparr
+configs, among others. Jellyfin's config PVC is deliberately **not** here —
 it stays `local-path` because the pin to worker-01 is what gives it QuickSync,
 not an artifact of the old storage layout.
 
@@ -208,7 +207,7 @@ md5sum /old/<app>.db /new/<app>.db
 If the copy Job image is `alpine`, note busybox's `find` has no `-printf` and its
 `diff` has no `--exclude` — the `stat`/`awk` form above works around the first,
 and `grep -v` around the second. `xargs` also hits its argument-count limit
-around 28k files (Nextcloud's file count) — pipe through `find | wc -l` rather
+around 28k files — pipe through `find | wc -l` rather
 than `find | xargs stat`.
 
 ## Monitoring

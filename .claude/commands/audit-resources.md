@@ -22,7 +22,7 @@ throttling here. If a container declares `requests.cpu: 250m` and `limits.cpu: 4
 keeps the 16:1 ratio — so when it recommends a *lower* request, the limit falls with it. A
 100m recommendation yields a 1600m ceiling. The app is throttled by a limit nobody wrote.
 The fix is removing the CPU limit, not raising it; raising it just scales the same ratio.
-Confirmed on bazarr, flaresolverr, nextcloud and jellyfin. See
+Confirmed on bazarr, flaresolverr and jellyfin. See
 `apps/jellyfin/limitrange.yaml` for the write-up.
 
 **3. LimitRanges inject what containers omit.** `default` supplies limits and
