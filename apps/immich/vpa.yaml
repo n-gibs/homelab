@@ -42,4 +42,4 @@ spec:
         maxAllowed:
           cpu: 2
           # Matches the container limit, which this VPA no longer raises.
-          memory: 3Gi
+          memory: 2Gi

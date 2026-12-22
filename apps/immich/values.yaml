@@ -64,6 +64,22 @@ machine-learning:
           runAsGroup: 1000
         # A bulk upload loads the server and ML together; on one node they can crowd out etcd and Postgres.
         affinity:
+          # worker-00 has only 4 threads. Without the worker-02 score, preferring worker-01 would tie
+          # with avoiding the server there: the scheduler scales each affinity type to 100 separately.
+          nodeAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                preference:
+                  matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [worker-01]
+              - weight: 50
+                preference:
+                  matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [worker-02]
           podAntiAffinity:
             preferredDuringSchedulingIgnoredDuringExecution:
               - weight: 100
@@ -82,7 +98,7 @@ machine-learning:
             limits:
               # Safe to cap here: this VPA is RequestsOnly, so it leaves limits alone.
               cpu: 2
-              memory: 3Gi
+              memory: 2Gi
   # Models re-download from Hugging Face (~1 GB) whenever the pod is recreated.
   persistence:
     cache:
