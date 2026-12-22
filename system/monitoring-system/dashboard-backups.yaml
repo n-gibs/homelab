@@ -162,7 +162,7 @@ data:
           "id": 5,
           "type": "stat",
           "title": "Oldest DB backup (CNPG-backed apps)",
-          "description": "Hours since the last successful run of the *-db-backup CronJob, oldest across the pg_dump-backed apps (immich, nextcloud, infisical, vaultwarden) — the actual backup path for their CNPG clusters, which have no native backup configured (see platform/cloudnative-pg/dashboard.yaml). Thresholds match CronJobNotSucceeding (26h) in prometheusrule-backups.yaml, the alert that keys on this same metric.",
+          "description": "Hours since the last successful run of the *-db-backup CronJob, oldest across the pg_dump-backed apps (immich, infisical, vaultwarden) — the actual backup path for their CNPG clusters, which have no native backup configured (see platform/cloudnative-pg/dashboard.yaml). Thresholds match CronJobNotSucceeding (26h) in prometheusrule-backups.yaml, the alert that keys on this same metric.",
           "gridPos": { "h": 4, "w": 6, "x": 18, "y": 5 },
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "fieldConfig": {
@@ -185,7 +185,7 @@ data:
             {
               "refId": "A",
               "datasource": { "type": "prometheus", "uid": "${datasource}" },
-              "expr": "max((time() - kube_cronjob_status_last_successful_time{cronjob=~\"(immich|nextcloud|infisical|vaultwarden)-db-backup\"}) / 3600)"
+              "expr": "max((time() - kube_cronjob_status_last_successful_time{cronjob=~\"(immich|infisical|vaultwarden)-db-backup\"}) / 3600)"
             }
           ]
         }

@@ -621,7 +621,7 @@ renovate:
 
 # ── Backups ──────────────────────────────────────────────────────────────────
 
-# Run an app's database backup now: just db-dump nextcloud
+# Run an app's database backup now: just db-dump immich
 db-dump app:
     #!/usr/bin/env bash
     set -euo pipefail

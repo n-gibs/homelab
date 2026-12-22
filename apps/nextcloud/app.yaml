@@ -1,3 +1,0 @@
-chartName: nextcloud
-chartRepo: https://nextcloud.github.io/helm/
-chartVersion: 9.4.7

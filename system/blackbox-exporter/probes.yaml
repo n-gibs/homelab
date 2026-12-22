@@ -21,7 +21,6 @@ spec:
         - https://vault.nik-homelab.dev
         - https://grafana.nik-homelab.dev
         - https://jellyfin.nik-homelab.dev
-        - https://nextcloud.nik-homelab.dev
         - https://immich.nik-homelab.dev
         # A hostname dropped from an HTTPRoute does not fail DNS: the wildcard record still
         # resolves it to the gateway, which 404s. So it surfaces here as EndpointDown rather

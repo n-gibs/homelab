@@ -112,8 +112,8 @@ nightly refresh for 35 minutes and jammed the task queue until `/api/v3/queue` s
 timing out unpackerr 33 times. All four arrs were migrated off NFS on 2026-08-06, then from
 `local-path` to `longhorn` on 2026-08-13 to remove the node pin — Longhorn is still a real block
 device with a real filesystem underneath, so SQLite behaves the same as it did on `local-path`.
-This covers most of `apps/` — the arrs, and anything else keeping state in SQLite, plus app trees
-like Nextcloud's that aren't a database but are still state worth replicating.
+This covers most of `apps/` — the arrs, and anything else keeping state in SQLite, plus file
+trees like OpenCloud's that aren't a database but are still state worth replicating.
 
 Declare the PVC as its own manifest so the rationale and recovery path live with the volume, and
 consume it with `existingClaim` (see `apps/sonarr/config-pvc.yaml`):

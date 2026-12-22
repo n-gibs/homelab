@@ -233,8 +233,9 @@ the document form and copy exact shapes from the generated config.
 - `talos/patches/cluster.yaml`, shared by every node:
   - `KubeNetworkConfig` with `podSubnets: [10.42.0.0/16]` and `serviceSubnets:
     [10.43.0.0/16]`. Talos defaults to `10.244.0.0/16` and `10.96.0.0/12`, which breaks
-    gluetun's hard-coded `10.43.0.10:53` and the `10.42.0.0/16` proxy ranges in Jellyfin and
-    Nextcloud. Cilium runs `ipam.mode: kubernetes`, so it takes each node's pod CIDR from these
+    gluetun's hard-coded `10.43.0.10:53` and the `10.42.0.0/16` proxy range in Jellyfin
+    and unpackerr.
+    Cilium runs `ipam.mode: kubernetes`, so it takes each node's pod CIDR from these
     and needs no pool of its own.
   - No Flannel (the v1alpha1 `cni.name: none`; v1.14.7 configures Flannel through
     `KubeFlannelCNIConfig`) and `KubeProxyConfig` with `enabled: false`, matching k3s's

@@ -30,7 +30,7 @@ spec:
               losing the wrong node loses the database. Check
               `kubectl -n {{ $labels.namespace }} get cluster`.
 
-        # A missing pod stops producing series, so count what is left. All four clusters
+        # A missing pod stops producing series, so count what is left. All clusters
         # are 3 instances. If every instance of one cluster goes at once that namespace
         # has no series and this cannot fire -- KubePodNotReady and CNPGMetricsMissing
         # cover that.
@@ -124,5 +124,5 @@ spec:
             summary: No CloudNativePG metrics are being reported
             description: >-
               cnpg_collector_up has had no series for an hour, so every CNPG alert is
-              silent across all four clusters. Check podmonitor.yaml, Prometheus
+              silent across all clusters. Check podmonitor.yaml, Prometheus
               PodMonitor discovery, and the operator's cnpg-default-monitoring ConfigMap.

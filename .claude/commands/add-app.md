@@ -122,8 +122,8 @@ default:
 - **CNPG Postgres cluster** if the app supports Postgres natively *and* the workload justifies
   running one: concurrent writers, a multi-user app, a large or fast-growing dataset, or an app
   with known SQLite contention (Vaultwarden migrated to Postgres 2026-08-12 for this reason — see
-  `apps/vaultwarden/postgres.yaml` for the pattern, or `apps/immich/postgres.yaml`,
-  `apps/nextcloud/`). Durability comes from streaming replication across instances, which is why
+  `apps/vaultwarden/postgres.yaml` for the pattern, or `apps/immich/postgres.yaml`).
+  Durability comes from streaming replication across instances, which is why
   a CNPG cluster's own volume is the **one remaining `local-path` case** — replicating again at
   the block layer would double write amplification to solve a problem replication already solves,
   and neither `nfs` nor `longhorn` is a supported CNPG configuration. This only pays for itself
@@ -228,9 +228,8 @@ Work down this list and stop at the first rung that answers the question:
    the chart's own ServiceMonitor if it has one; otherwise write
    `<stack>/<appname>/servicemonitor.yaml`. Alerts go in
    `<stack>/<appname>/prometheusrule.yaml`.
-2. **No metrics, but it serves HTTP** — a reachability alert. `apps/nextcloud/prometheusrule.yaml`
-   is the current pattern. A shared blackbox-exporter is planned (task 9 in the audit) and will
-   cover this class with a `Probe` per hostname.
+2. **No metrics, but it serves HTTP** — add the hostname to `system/blackbox-exporter/probes.yaml`.
+   `EndpointDown` then covers it.
 3. **It holds state you would miss** — the rules in
    `system/monitoring-system/prometheusrule-backups.yaml` watch backup **CronJobs**. An app using
    its own built-in backup feature has no CronJob, so nothing watches it. Say so in a comment if

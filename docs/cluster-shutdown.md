@@ -232,8 +232,8 @@ kubectl get deploy,sts -A --no-headers | awk '$3 ~ /^0\//'
 
 ### 5. Unsuspend the CronJobs
 
-`selfHeal` already flipped back the CronJobs whose chart renders `suspend:` (nextcloud-cron,
-rclone-seedbox, recyclarr). Unsuspend all of them anyway, then check the column is `false`
+`selfHeal` already flipped back the CronJobs whose chart renders `suspend:` (rclone-seedbox,
+recyclarr). Unsuspend all of them anyway, then check the column is `false`
 everywhere.
 
 ```bash
@@ -280,7 +280,7 @@ Postgres and NFS in one pass:
 
 ```bash
 for u in vault.nik-homelab.dev jellyfin.nik-homelab.dev/health \
-  nextcloud.nik-homelab.dev/status.php immich.nik-homelab.dev/api/server/ping; do
+  opencloud.nik-homelab.dev/status.php immich.nik-homelab.dev/api/server/ping; do
   curl -sS -o /dev/null -w "%{http_code} $u\n" "https://$u"
 done
 ```
