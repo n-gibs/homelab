@@ -1,0 +1,24 @@
+# A stale or failed backup alerts through the generic CronJob rules in monitoring-system, and a
+# broken login turns the pod NotReady, which kube-prometheus-stack covers. The gap is a backup
+# that has never succeeded: it has no series, so those rules cannot fire.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: opencloud
+  namespace: opencloud
+spec:
+  groups:
+    - name: opencloud
+      rules:
+        - alert: OpencloudBackupMetricsMissing
+          expr: absent(kube_cronjob_status_last_successful_time{namespace="opencloud", cronjob="opencloud-backup"})
+          # Longer than a day, so a new install reaches its first nightly run.
+          for: 26h
+          labels:
+            severity: warning
+          annotations:
+            summary: OpenCloud has no successful backup on record
+            description: >-
+              The opencloud-backup CronJob has never succeeded, or it was deleted. Read the last
+              run with `kubectl -n opencloud logs job/<name>` and the archive step with
+              `kubectl -n opencloud logs deploy/opencloud -c backup`.

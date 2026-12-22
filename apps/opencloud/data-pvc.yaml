@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opencloud-data
+  namespace: opencloud
+spec:
+  accessModes:
+    # Per pod, not per node: after an eviction the replacement could otherwise start on the same
+    # node and archive the volume while the old server is still writing to it.
+    - ReadWriteOncePod
+  # Config, metadata and files. Not nfs: OpenCloud needs NFS 4.2 with noac, which this class
+  # does not set. Backup: the initContainer in values.yaml. Recovery: README.md.
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
