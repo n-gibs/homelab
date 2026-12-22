@@ -85,7 +85,20 @@ persistence:
     globalMounts:
       - path: /blacklist
         readOnly: true
-# No data volume on purpose. Orphan/no-hardlink cleanup is out of scope (it would
-# need /data mounted at qBittorrent's exact paths, and a mismatch deletes library
-# files). The backup CronJob mounts NFS separately -- this pod never sees the
-# media share.
+  # Same path as qBittorrent, or files still seeding look orphaned. Only downloads/,
+  # so a wrong setting cannot reach the media library.
+  downloads:
+    type: nfs
+    server: 192.168.30.144
+    path: /mnt/storage/data/downloads
+    globalMounts:
+      - path: /data/downloads
+  # Empty mounts hide folders the local qBittorrent does not claim. Without them
+  # Cleanuparr would move all of seedbox/ as one orphan.
+  downloads-mask:
+    type: emptyDir
+    globalMounts:
+      - path: /data/downloads/seedbox
+        readOnly: true
+      - path: /data/downloads/incomplete
+        readOnly: true

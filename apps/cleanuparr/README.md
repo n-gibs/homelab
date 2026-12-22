@@ -21,3 +21,29 @@ costs none of the protection the list exists to provide.
 
 Manual: re-fetch the URL, re-apply the same removals, and diff. Cleanuparr hashes the content and
 only pushes on change.
+
+## Orphaned file cleanup
+
+Cleanuparr moves top-level entries in `/data/downloads` that no torrent in the local qBittorrent
+claims into a holding folder. Moving frees no space: the purge setting does that. These settings
+live in Cleanuparr's database, so set them in the UI:
+
+| Setting | Value |
+|---|---|
+| General > Dry Run | on for the first runs |
+| Download Cleaner > Enabled | on, with no seeding rules |
+| Orphaned Files > Scan Directories | `/data/downloads` |
+| Orphaned Files > Orphaned Directory | `/data/downloads/orphaned` |
+| Orphaned Files > Exclude Patterns | `seedbox`, `incomplete`, `*.parts` |
+| Orphaned Files > Minimum age | 24 hours or more |
+| Orphaned Files > Purge Orphaned After | empty until you have reviewed the holding folder |
+
+Dry Run is global, so the malware blocker stops deleting while it is on.
+
+The pod mounts empty volumes over `seedbox/` and `incomplete/`. The local qBittorrent knows nothing
+about seedbox files, so Cleanuparr would treat that whole folder as one orphan. The exclude patterns
+are the second guard; keep both.
+
+If qBittorrent is unreachable, Cleanuparr skips the scan. If qBittorrent is reachable but has lost
+its torrents, everything looks orphaned. Set a purge time long enough to notice that, such as 720
+hours.
