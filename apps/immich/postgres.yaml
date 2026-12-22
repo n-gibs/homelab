@@ -19,10 +19,14 @@ spec:
     extensions:
       - name: vchord
         image:
-          reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
+          reference: ghcr.io/pgsty/cnpg/vchord:1.5.0-18
+        # CNPG reloads these on the old primary before replacing it, so list both images' paths.
+        # Drop the /usr ones once every instance runs the pgsty image.
         dynamic_library_path:
+          - lib
           - /usr/lib/postgresql/18/lib
         extension_control_path:
+          - share
           - /usr/share/postgresql/18/
 
   # "required" rather than CNPG's default "preferred", which a node penalty can outweigh and
@@ -60,3 +64,5 @@ spec:
       ensure: present
     - name: vchord
       ensure: present
+      # Keep in step with the image. Immich can't run ALTER EXTENSION itself: its user isn't a superuser.
+      version: "1.5.0"
