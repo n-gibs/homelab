@@ -619,6 +619,25 @@ renovate:
     kubectl -n "$ns" wait --for=create pod -l job-name="$job" --timeout=60s
     kubectl -n "$ns" logs -f "job/$job"
 
+# ── Backups ──────────────────────────────────────────────────────────────────
+
+# Run an app's database backup now: just db-dump nextcloud
+db-dump app:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    app={{quote(app)}}
+    job="$app-db-backup-manual-$(date +%Y%m%d-%H%M%S)"
+    if ! kubectl -n "$app" get cronjob "$app-db-backup" >/dev/null; then
+        echo "Apps with a database backup:" >&2
+        kubectl get cronjobs -A --no-headers -o custom-columns=:.metadata.name | sed -n 's/-db-backup$//p' >&2
+        exit 1
+    fi
+    kubectl -n "$app" create job "$job" --from="cronjob/$app-db-backup"
+    kubectl -n "$app" wait --for=create pod -l job-name="$job" --timeout=60s
+    log="$(kubectl -n "$app" logs -f "job/$job" --pod-running-timeout=2m | tee /dev/stderr)"
+    kubectl -n "$app" wait --for=condition=complete "job/$job" --timeout=60s
+    grep -q '^wrote ' <<<"$log" || { echo "$job finished but logged no backup file" >&2; exit 1; }
+
 # ── Misc ─────────────────────────────────────────────────────────────────────
 
 # Show TODOs remaining
