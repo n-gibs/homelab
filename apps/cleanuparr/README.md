@@ -32,6 +32,8 @@ live in Cleanuparr's database, so set them in the UI:
 |---|---|
 | General > Dry Run | on for the first runs |
 | Download Cleaner > Enabled | on, with no seeding rules |
+| Orphaned Files > Enabled | on, for the local qBittorrent client only |
+| Download Client > Download Directory Source and Target | blank, since the paths match |
 | Orphaned Files > Scan Directories | `/data/downloads` |
 | Orphaned Files > Orphaned Directory | `/data/downloads/orphaned` |
 | Orphaned Files > Exclude Patterns | `seedbox`, `incomplete`, `*.parts` |
@@ -43,6 +45,17 @@ Dry Run is global, so the malware blocker stops deleting while it is on.
 The pod mounts empty volumes over `seedbox/` and `incomplete/`. The local qBittorrent knows nothing
 about seedbox files, so Cleanuparr would treat that whole folder as one orphan. The exclude patterns
 are the second guard; keep both.
+
+Check ownership before you turn Dry Run off, and again before you set a purge time. Dry Run cannot
+catch this. Run it on the NAS; it should print nothing:
+
+```bash
+find /mnt/storage/data/downloads -mindepth 1 -maxdepth 1 ! -user 1000
+```
+
+Cleanuparr runs as uid 1000. If another user owns an entry, Cleanuparr may purge it in the same run
+that moves it, or copy it again on each run. Change the owner of anything listed to `1000:1000`.
+Purge age counts from modification time, so `touch` anything you move into `orphaned/` by hand.
 
 If qBittorrent is unreachable, Cleanuparr skips the scan. If qBittorrent is reachable but has lost
 its torrents, everything looks orphaned. Set a purge time long enough to notice that, such as 720
