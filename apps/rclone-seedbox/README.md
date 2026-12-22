@@ -20,16 +20,16 @@ An unpinned private tracker seeds on the local client, where `removeCompletedDow
 removes the torrent after import and the pod is not reliably up. That is a hit-and-run, and
 Yu-Scene issued one for two Underoath albums before the mapping was set.
 
-Current state, verified 2026-08-26: IPTorrents, TorrentLeech, YUSCENE and seedpool pinned to
+Current state, verified 2026-12-22: IPTorrents, TorrentLeech, YUSCENE and seedpool pinned to
 Seedbox in all three arrs. Knaben, The Pirate Bay, EZTV and YTS deliberately left on Any.
 
 ## Seed criteria — blank everywhere, qui owns the rules
 
 **Leave Seed Ratio and Seed Time blank on every indexer, and set tracker policy in qui instead.**
 An *arr writes both fields into qBittorrent as a per-torrent share limit, and qBittorrent 5.0.1
-ORs its three limits into one action, so whichever lands first stops the torrent. That is the
-wrong shape for every rule below: each tracker wants ratio *and* time together, which only qui
-can express. See [Seed reaping](#seed-reaping--qui).
+ORs its three limits into one action, so whichever lands first stops the torrent. A ratio
+limit would then stop a Yu-Scene or seedpool torrent before its seedtime is up. qui can require
+ratio *and* time together. See [Seed reaping](#seed-reaping--qui).
 
 **Set them in Prowlarr, not in the arrs.** Unlike the download client field above, seed criteria
 *do* sync: Prowlarr's `torrentBaseSettings.seedRatio` and `.seedTime` overwrite each arr's
@@ -41,27 +41,20 @@ The requirements themselves still have to be recorded somewhere, because qui's r
 
 | Tracker | Their requirement |
 |---|---|
-| YUSCENE | ratio, or 5 days of seedtime for freeleech; account demotes below 0.7 |
+| YUSCENE | 5 days of seedtime on every release, freeleech included; account ratio above 0.7 |
 | TorrentLeech | per-torrent 1:1 **or** the seedtime for your user class |
-| IPTorrents | account ratio above 0.96, no per-torrent seedtime stated |
+| IPTorrents | account ratio above 0.96; third-party guides add 1:1 or 14 days per torrent, unconfirmed |
 | seedpool | 10-day seedtime on every release, account ratio 1:1 |
-
-TorrentLeech's seedtime falls with user class: 10 days at Registered, 8 at Power User, 7 at Super
-User, 6 at Extreme User, 4 at TL GOD, none for VIP. The 10-day figure above is the Registered
-floor, so it holds at any class. The account is VIP as of 2026-08-24, which owes no seedtime at
-all, but VIP is a donor perk that lapses, and the obligation returns the day it does.
 
 TorrentLeech also enforces a site-wide ratio of 0.4 once you have downloaded 6GB, separately from
 anything per-torrent. Below that floor a ratio limit of 1 is actively harmful: it stops each
 torrent at the moment it stops helping, capping the only mechanism that lifts the account back
-over the line. Leave both fields blank while the site ratio is underwater, and set the table's
-values once it is clear.
+over the line. That is one more reason to keep both fields blank.
 
-IPTorrents polices the account, not the torrent. Their rules state a ratio obligation above
-0.96, a system warning below it that lifts once you pass 0.95 again, and a download freeze below
-0.3. They state no per-torrent seedtime, so nothing there forces a stop, and the same reasoning
-as TorrentLeech applies: while the account sits under its floor a limit of 1 caps the only thing
-that lifts it. Set it to 1 once the account is clear, for the reaping.
+IPTorrents' rules, as read in August, state a ratio obligation above 0.96, a system warning below it
+that lifts once you pass 0.95 again, and a download freeze below 0.3. They stated no per-torrent
+seedtime. Third-party guides say 1:1 or 14 days per torrent; `ipt-reap` waits for 1.05, so it
+satisfies either version.
 
 seedpool is Yu-Scene's shape with a longer clock: 10 days of seedtime on every release,
 freeleech included, and no per-torrent ratio requirement at all. Its 1:1 is an account
@@ -74,11 +67,10 @@ all individual anime episodes, all remuxes and all music packs. Upload counts an
 not, so grabs there raise the site ratio instead of lowering it. The 10-day seedtime still applies
 to every one of them.
 
-Yu-Scene wants the ratio paid back; only freeleech discharges on time alone, after 5 days. The
-0.7 is a separate account demotion floor. A *share limit* of 0.7 is still wrong, and was the
-source of the August warnings: it stopped each torrent at 0.7, which neither pays back the ratio
-nor banks the freeleech clock. Deleting a torrent never moves the account ratio either way, since
-uploaded and downloaded are historical counters.
+Yu-Scene wants 5 days of seedtime on every torrent, whatever its ratio, per a
+[July 2025 announcement](https://torrentinvites.net/threads/yu-scene-important-reminder-ratio-and-seeding-rules.62662/).
+The 0.7 is a separate account floor that disables downloads. A *share limit* of 0.7 is still wrong,
+and was the source of the August warnings: it stopped each torrent before its 5 days were up.
 
 Yu-Scene's enforcement, for the record: seedtime counts only from 100% completion, a pre-warning
 PM arrives after 3 days disconnected and a warning after 5, warnings stay active 30 days or until
@@ -90,11 +82,10 @@ torrents already running keep the old one until it is changed by hand in the see
 
 `altHUB` is in Prowlarr as well and belongs to none of this: it is a usenet indexer, so it has no
 seeding, ratio or hit-and-run rules to encode. It also has no download client, since both clients
-in every arr speak torrent, so its grabs failed for want of one. RSS, automatic search and
-interactive search are therefore off in all three arrs. Turn them back on once a usenet client
-exists; the indexer definition itself stays in place meanwhile.
+in every arr speak torrent, so its grabs fail for want of one. RSS and automatic search should be
+off for it in all three arrs until a usenet client exists. On 2026-12-22 they were on in all three.
 
-Current state, read back from Prowlarr and all three arrs on 2026-08-26: **Seed Ratio and Seed
+Current state, read back from Prowlarr and all three arrs on 2026-12-22: **Seed Ratio and Seed
 Time blank everywhere**, on YUSCENE, TorrentLeech, IPTorrents and seedpool. Pinning matches too,
 every private torrent indexer points at the Seedbox client.
 
@@ -151,42 +142,73 @@ kubectl -n rclone-seedbox run qbtconf --rm -i --restart=Never --image=rclone/rcl
 ## Seed reaping — qui
 
 Disk on a shared seedbox is finite, so completed seeds have to be deleted eventually. qBittorrent
-5.0.1 (what seedit4.me pins) can't express "ratio AND seeding time" — its three share limits are
+5.0.1 (what seedit4.me pins) can't express "ratio AND seeding time": its three share limits are
 OR'd into one global action, and per-category limits need 5.2.0. So reaping is done by
 [qui](https://github.com/autobrr/qui) (autobrr's qBittorrent WebUI), installed on the seedbox from
-the one-click app list, which evaluates rule conditions natively and gives AND logic plus a
-dry-run preview.
+the one-click app list, which gives AND logic plus a dry-run preview.
 
 qui config:
 
 - Instance URL `http://localhost:9148`, no TLS, no credentials needed.
 - **Local Filesystem Access: on.** qui and qBittorrent are the same user on the same host, so
-  paths resolve directly. This enables hardlink detection, which is what stops a ratio rule from
-  deleting files a cross-seeded torrent is still serving.
+  paths resolve directly. This enables hardlink detection, which stops a ratio rule from deleting
+  files a cross-seeded torrent is still serving.
 - No indexers. qui matches trackers off each torrent's announce URL; indexers stay in Prowlarr.
 
 qui automation rules are state on the seedbox, **outside GitOps**. This file is the source of
-truth for what they should be; qui has an API if they ever need to be version-controlled.
+truth for what they should be.
+
+### Workflows
+
+Read back from qui's database on 2026-12-22. All four are enabled with dry-run off, and all use
+the action **Remove files but preserve if cross-seeds detected**
+(`deleteWithFilesPreserveCrossSeeds`).
+
+| Workflow | Tracker pattern | Removes when |
+|---|---|---|
+| `tl-reap` | `tracker.tleechreload.org`, `tracker.torrentleech.org` | Progress = 100 AND (Seeding Time >= 11 days OR (Uploaded / Size >= 1.05 AND Seeding Time >= 1 day)) |
+| `ipt-reap` | `127.0.0.1.stackoverflow.tech`, `async.empirehost.me`, `routing.bgp.technology` | Uploaded / Size >= 1.05 AND Seeding Time >= 3 days AND Inactive Time >= 14 days |
+| `yuscene-reap` | `yu-scene.net` | Ratio >= 1.05 AND Seeding Time >= 5.5 days |
+| `seedpool-reap` | `seedpool.org` | Uploaded / Size >= 1.05 AND Seeding Time >= 10.5 days |
+
+qui stores `tl-reap` as an OR of two AND groups, each with its own `Progress = 100` row.
+`ipt-reap` also carries `*.iptorrents.me` and `*.iptorrents.com`, which match nothing today.
+
+**Every `tl-reap` condition belongs inside an AND group.** `Uploaded / Size >= 1.05` used to sit
+alone under the OR. A new release can pass 1.05 within minutes on a busy swarm, so qui deleted 16
+torrents within a day of adding them. Eight went before import and Sonarr had to grab those
+episodes again. The 1-day floor gives the sync job and the import time to finish.
+
+**IPTorrents announces under hostnames that don't name it.** Its torrents list all three hosts
+above, and 56 of the 60 on the client on 2026-12-22 matched IPTorrents grabs in the arrs'
+history. List all three: below 5.1, qBittorrent shows qui one tracker per torrent, and it can be
+any of them.
+
+Details that matter when editing a rule:
+
+- **`Uploaded / Size`, not `Ratio`.** Cross-seeds distort `Ratio`. `yuscene-reap` still uses
+  `Ratio`; the two agree on every torrent it covers today.
+- **The margins are deliberate.** qui reads client stats, while trackers judge on their own, which
+  lag by about 30 minutes on TorrentLeech. 1.05 and the extra half day or day absorb that.
+- **Use `>=`.** `Seeding Time = 10.5 days` matches a torrent for an instant and looks like a rule
+  that finds nothing.
+- **`Inactive Time` protects upload.** A reap never changes an account ratio, but it gives up
+  whatever a torrent would still have uploaded. The guard keeps a torrent until nobody has pulled
+  from it for two weeks.
+- **Dry-run first.** `Apply Now` on a delete workflow is live. A dry run that matches nothing logs
+  `dry_run_no_match`, so an empty log means it never ran. The activity log keeps 7 days.
+
+A torrent that never reaches 1.05 on Yu-Scene or seedpool seeds forever, even after its seedtime
+is done. That is accepted: it costs disk, not standing.
 
 ### Tracker requirements
 
-Every tracker here publishes an *overall site* ratio floor. TorrentLeech, Yu-Scene and seedpool
-also publish per-torrent rules, and those are the ones a deletion rule can actually violate.
+The seedtime rules are in the table under [Seed criteria](#seed-criteria--blank-everywhere-qui-owns-the-rules).
+The IPTorrents, Yu-Scene and seedpool rows still need checking against each tracker's own rules
+page, which needs a login.
 
-**IPTorrents**
-
-- Site ratio must stay above 0.96; below that the account is warned. Warning clears above 0.95.
-- Below 0.30 the account is frozen from downloading.
-- No published per-torrent hit-and-run rule.
-
-**TorrentLeech** (site ratio rules, plus [the HnR wiki](https://wiki.torrentleech.org/doku.php/hnr))
-
-- Site ratio 0.4 minimum after 6GB downloaded; 7 days to recover from a warning.
-- Per-torrent minimum is **1:1**, satisfied *either* by ratio *or* by seeding for the user-class
-  minimum time. FreeLeech is not exempt — the download doesn't count against ratio, but the
-  seed-back obligation is identical.
-- Seeding time only accrues on *fully* downloaded torrents. Anything **>=10% downloaded** that
-  stops before 1:1 lands on the HnR list, and a partial can only be cleared by seeding to 1:1.
+TorrentLeech has the only class-based rule ([HnR wiki](https://wiki.torrentleech.org/doku.php/hnr)).
+A torrent satisfies it at 1:1 *or* at the seedtime for the account's class:
 
 | User class | Minimum seeding time |
 |------------|---------------------|
@@ -197,235 +219,21 @@ also publish per-torrent rules, and those are the ones a deletion rule can actua
 | TL God | 4 days |
 | VIP User | none |
 
-We are **Registered** (account created 2026-08-05), so 10 days. Bump the threshold down if we get
-promoted; the class is on the profile page.
+`tl-reap` uses 11 days, which covers every class, so a promotion or a lapsed VIP needs no change.
 
-Two things from the wiki that shape the rules:
+- FreeLeech is not exempt.
+- Seeding time only accrues on *fully* downloaded torrents. Anything 10% or more downloaded that
+  stops before 1:1 lands on the HnR list.
+- One HnR is a reminder. 50 held for 5 straight days earn an account warning, and 3 warnings
+  disable the account. Reminders clear by resuming the torrent or spending TL Points.
 
-- **The tracker's ratio counts, not the client's, and the tracker lags ~30 minutes.** The wiki's
-  own advice is to pause a torrent and wait 60 minutes before removing it. qui only ever sees
-  client-side numbers, so the thresholds below carry a deliberate margin rather than firing at
-  exactly 1.0 / exactly 10 days.
-- **A single HnR is a *reminder*, not a warning.** It takes 50 concurrent reminders held for 5
-  straight days to earn an account warning, warnings expire after a month of good behaviour, and 3
-  of them disable the account. Reminders also clear by resuming the torrent, or by spending TL
-  Points / Surplus Upload Credit (ratio above 1.0). So a handful of mistakes is survivable — this
-  is a system to stay well clear of, not a tripwire.
+The profile's snatchlist and HnR tabs are the ground truth if a rule looks wrong.
 
-The snatchlist tab on the profile shows per-torrent seeded time and ratio; the HnR tab shows what's
-outstanding. Those are the ground truth if a rule ever looks wrong.
+### Not built, and why
 
-### Workflows
-
-One workflow per tracker. Scope the tracker with the workflow's own tracker-pattern field (suffix
-form, `.torrentleech.org`) rather than a condition — qui matches tracker patterns outside the
-query builder.
-
-**`tl-reap`** — tracker `.torrentleech.org`, action **Remove files but preserve if cross-seeds
-detected** (`deleteWithFilesPreserveCrossSeeds`):
-
-```
-Uploaded / Size >= 1.05
-  OR
-( Progress = 100  AND  Seeding Time >= 950400 )
-```
-
-The OR mirrors the tracker rule exactly: 1:1 satisfies the per-torrent minimum, otherwise the
-user-class seed time does. `Progress = 100` is required because TL only accrues seeding time on
-fully downloaded torrents — a partial has to reach 1:1 no matter how long it sat there, and without
-this guard the time branch would delete partials straight onto the HnR list.
-
-The thresholds are 1.05 and 11 days, not 1.0 and 10 days, because qui reads client stats while TL
-judges on tracker stats that lag ~30 minutes. The 5% and 1-day margins absorb that skew. Don't
-trim them to look tidy — that margin is the whole reason this is safe to run unattended.
-
-**`ipt-reap`** — tracker `.iptorrents.com`, same action:
-
-```
-Uploaded / Size >= 1.05  AND  Seeding Time >= 259200
-```
-
-Plain AND, because IPT publishes no per-torrent minimum — only the site-wide 0.96 floor. The
-3-day term is swarm-health courtesy, not a requirement.
-
-Two details that matter:
-
-- **`Uploaded / Size`, not `Ratio`.** The docs call this out explicitly: `Ratio` is distorted on
-  cross-seeded torrents, where uploads from one copy inflate another's ratio. TL's 1:1 is measured
-  against torrent size, so `Uploaded / Size` is both the safer and the literally correct field.
-- **Duration fields are in seconds.** 11 days = `950400`, 3 days = `259200`. If the input offers
-  units, use them; if it's a bare number, it's seconds.
-
-`deleteWithFilesPreserveCrossSeeds` over plain `deleteWithFiles`: if a release is cross-seeded, the
-torrent is removed but the files stay so the other copy keeps seeding. Requires Local Filesystem
-Access to be on.
-
-**`yuscene-reap`** — tracker `yu-scene.net`, same action:
-
-```
-Uploaded / Size >= 1.05  AND  Seeding Time >= 475200
-```
-
-AND, because Yu-Scene wants the ratio paid back and only freeleech discharges on time alone. A
-torrent nobody ever downloads therefore never satisfies the ratio half and never reaps; that is
-accepted, and `freespace-guard` is what handles the disk consequence. Encoding the freeleech
-branch would need a `freeleech` tag on the torrent, which nothing applies today — qBittorrent has
-no freeleech field and the client currently carries no tags at all.
-
-`.net` suffix form does not work here: the announce host is `yu-scene.net`, with the hyphen. A
-pattern of `yuscene.net` matches nothing.
-
-**`seedpool-reap`** — tracker `.seedpool.org`, same action, not yet built:
-
-```
-Uploaded / Size >= 1.05  AND  Seeding Time >= 907200
-```
-
-10.5 days against their 10, same margin reasoning. seedpool's 1:1 is an account obligation rather
-than a per-torrent one, so the ratio half here is payback courtesy, not a requirement.
-
-### Holding torrents that still upload
-
-Deleting a torrent never moves an account ratio: uploaded and downloaded are historical counters,
-and removing a torrent refunds neither. So no reap threshold defends a ratio target. What a reap
-*can* cost is future upload, and only on a torrent that still has demand.
-
-The payback split across the 15 TorrentLeech torrents on 2026-08-27 shows how uneven that is:
-
-| Branch | n | Size | Uploaded | Payback |
-|---|---|---|---|---|
-| ratio | 4 | 12.74 GB | 13.67 GB | 1.07x |
-| time | 8 | 47.89 GB | 9.85 GB | 0.21x |
-| held | 3 | 30.94 GB | 9.42 GB | 0.30x |
-
-The time branch discharges the obligation on torrents that returned a fifth of their size, which
-is correct by the tracker rule and still throws away whatever demand remains. Both reapers should
-therefore carry an inactivity guard: delete only once the obligation is discharged **and** nothing
-has pulled from the torrent recently.
-
-```
-<existing conditions>  AND  <no upload activity for N days>
-```
-
-qBittorrent exposes `last_activity` per torrent, so the counter exists; pick the matching field
-from qui's query builder rather than assuming a name. A week is a reasonable N: long enough that a
-torrent with any real demand keeps itself alive, short enough that dead weight still clears.
-
-This is a refinement, not a prerequisite. Without it the reapers are obligation-correct and merely
-less patient than they could be.
-
-### Supporting workflows
-
-**`unreg-reap`** — tracker `*`, condition `Is Unregistered is true`, action **Delete (keep files)**.
-
-Torrents the tracker has deleted. They seed to nobody forever and earn nothing, so there is no
-obligation to preserve them. Keep-files rather than remove-with-files on purpose: "unregistered"
-can be a transient announce error, so a false positive should cost nothing. The orphan scan
-reclaims the disk on its next pass — that pairing is why keeping files here is not a leak.
-
-**`freespace-guard`** — tracker `*`, condition `Free Space < <threshold>` AND `State is completed`,
-action **Remove files but preserve if cross-seeds detected**. Must be **last in sort order.**
-
-This is the emergency valve that stops a full disk from wedging every download on a fixed
-shared-plan quota. It is also the one workflow here that **deliberately ignores tracker
-obligations** — with tracker `*` it will delete TL torrents short of 1:1 and short of 10 days,
-which is by definition a hit-and-run. That is an accepted trade, not an oversight:
-
-- Last in sort order matters because delete is first-match-wins, so `tl-reap` and `ipt-reap` get
-  every torrent they are entitled to before this rule sees it.
-- Set the threshold low enough that it fires only in a genuine emergency. If it runs routinely,
-  the real problem is grabbing more than the plan can seed back, and the fix is upstream in
-  Sonarr/Radarr, not here.
-- The HnR cost is survivable by design: reminders only become an account warning at 50 held for 5
-  consecutive days, and they clear by resuming or by spending TL Points / surplus credit.
-
-Docs caveat: if only cross-seeded torrents match, this can remove many torrents while freeing zero
-bytes, because preserved files don't count toward the space projection.
-
-**`Has Missing Files`** is worth knowing about but not worth a workflow yet. It flags completed
-torrents whose files have vanished from disk. Since rclone *copies* rather than moves, files
-disappearing on the seedbox means something genuinely broke, so it makes a decent canary. Needs
-Local Filesystem Access.
-
-Not used, and why: speed limits (no contention on a seedbox), category and move actions
-(seedit4.me already sorts into `media`/`ratio`), external programs, and qui's own notifications —
-anything worth paging about should go through the cluster's Alertmanager instead.
-
-### Live state and outstanding work
-
-Read back from qui's database on 2026-08-27. Three workflows exist; **none of them can delete
-anything today**, and the activity log holds 667 rows, every one an outcome of `dry-run`.
-
-| Workflow | Enabled | Dry run | Blocking fault |
-|---|---|---|---|
-| `tl-reap` | yes | **yes** | still in dry-run; pattern is correct |
-| `ipt-reap` | yes | **yes** | dry-run, and its pattern matches no host on the client |
-| `yuscene-reap` | yes | no | pattern `yuscene.net` never matches `yu-scene.net` |
-
-No `seedpool-reap`, no `unreg-reap`, no `freespace-guard`. `yuscene-reap` also conditions on
-`Ratio` rather than `Uploaded / Size`, which the account has live cross-seeds to distort.
-
-Announce hosts actually present on the client, which is what tracker patterns must match:
-
-```
-127.0.0.1.stackoverflow.tech    async.empirehost.me    routing.bgp.technology
-seedpool.org    tracker.tleechreload.org    tracker.torrentleech.org    yu-scene.net
-```
-
-No `iptorrents.*` host appears at all. The first three are unattributed and are the likely
-IPTorrents announce domains, given they carry 11 and 7 torrents; confirm on the site before
-writing a pattern against them.
-
-Outstanding, in order:
-
-1. `yuscene-reap`: tracker to `yu-scene.net`, field to `Uploaded / Size >= 1.05`, keep
-   `Seeding Time >= 475200`.
-2. `ipt-reap`: confirm IPTorrents' real announce hosts, fix the pattern.
-3. Take `tl-reap` and `ipt-reap` out of dry-run.
-4. Build `seedpool-reap`, then `freespace-guard` last in sort order.
-
-Nothing here is hit-and-run exposure: no torrent has ever been deleted and every one seeds
-unlimited, which satisfies any obligation on the table. The cost is that no disk is ever
-reclaimed and there is no emergency valve on a fixed quota.
-
-### Building them
-
-Automations live per-instance — open the seedbox instance, go to its Automations section, and
-create a new workflow. Do `tl-reap` first, since its OR group is the fiddly one.
-
-1. **Name** it `tl-reap`. Leave the interval at the 15-minute default: the background service
-   scans every 20s but honours per-workflow intervals, and nothing here is time-critical.
-2. **Tracker pattern**: `.torrentleech.org`. The leading dot is the documented *suffix* form, so it
-   covers the bare domain and any subdomain (`tracker.torrentleech.org`). No regex, no wildcards.
-3. **Conditions.** The query builder nests AND/OR groups, and rows can be dragged to reorder. The
-   target shape is an outer **OR** with two children, the second being an inner **AND**:
-
-   ```
-   OR
-   ├── Uploaded / Size  >=  1.05
-   └── AND
-       ├── Progress      =   100
-       └── Seeding Time  >=  950400
-   ```
-
-   Each row is `IF | field | operator | value`. Leave the `IF / IF NOT` toggle on `IF` throughout —
-   nothing here is negated. Ignore the `.*` regex toggle; every condition is numeric.
-4. **Action**: Delete → *Remove files but preserve if cross-seeds detected*. Delete is a
-   **standalone action** — qui won't let it combine with tags or share limits, so this workflow
-   does nothing else.
-5. Watch the **live impact preview** as you build. It shows the impacted count plus a sample of
-   matching torrents and updates on every edit — if it lights up with more than you expect while
-   the conditions are half-finished, that is the preview being correct about an incomplete rule,
-   not a bug.
-6. **Dry-run now** from the workflow dialog before enabling. Results go to the activity log
-   (Automations section, 7-day retention). A dry run matching nothing logs a `dry_run_no_match`
-   row — so silence means it never fired, not that it passed.
-7. Enable it. Then repeat for `ipt-reap`: tracker `.iptorrents.com`, a plain AND of the two
-   conditions, same action. Then `unreg-reap`, and `freespace-guard` last of all.
-
-`Apply Now` runs a workflow immediately and bypasses the interval check — useful once, but on a
-delete workflow it is live, not a simulation. Dry-run first, always.
-
-Ordering: workflows evaluate in sort order and **first match wins for delete**, so the two reapers
-can't fight; their tracker patterns are disjoint anyway. Same torrent won't be re-processed within
-2 minutes (debounce), which is why a dry-run immediately followed by another can look inert.
+- **`freespace-guard`** (delete on low disk, ignoring tracker obligations): the plan has 1.4 TiB
+  and uses about a quarter of it. If it is ever needed, it goes **last** in sort order, because
+  delete is first match wins and this rule causes hit-and-runs by design.
+- **`unreg-reap`** (delete torrents the tracker dropped): `Is Unregistered` needs qBittorrent 5.1+.
+  Use keep-files if it is built, since "unregistered" can be a transient error. qui's orphan scan
+  runs daily but has auto-cleanup off, so it would report those files without removing them.
