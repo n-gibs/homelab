@@ -40,9 +40,10 @@ spec:
         spec:
           restartPolicy: OnFailure
           securityContext:
-            # Vaultwarden runs as root and its /data files are root-owned.
-            runAsUser: 0
-            runAsGroup: 0
+            # Vaultwarden's uid: /data and the backup folder are both 0700 and owned by it.
+            runAsNonRoot: true
+            runAsUser: 1002
+            runAsGroup: 1002
           containers:
             - name: pg-dump
               image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
@@ -64,6 +65,7 @@ spec:
                 - -c
                 - |
                   set -euo pipefail
+                  umask 077
                   stamp="$(date +%Y%m%d-%H%M%S)"
 
                   # A vault with no ciphers is a restore that loses everything, and it
@@ -99,6 +101,10 @@ spec:
                   find /backup -name 'vaultwarden-*.dump' -mtime +14 -delete
                   find /backup -name 'vaultwarden-files-*.tar.gz' -mtime +14 -delete
                   echo "retained: $(ls -1 /backup/vaultwarden-*.dump | wc -l) dumps"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               volumeMounts:
                 - name: backup
                   mountPath: /backup
