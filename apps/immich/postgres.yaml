@@ -7,7 +7,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+  # Pinned to the minor: vchord 1.5.0 won't load on 18.4, which nodes still have cached as :18.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
 
   storage:
     size: 20Gi
