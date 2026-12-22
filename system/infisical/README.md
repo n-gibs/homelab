@@ -59,7 +59,7 @@ repopulates all 20 Secrets automatically.
 ## Backups
 
 CronJob `infisical-db-backup` (namespace `infisical`) runs daily at 03:00,
-`pg_dump -Fc` from image `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`,
+`pg_dump -Fc` from image `ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie`,
 retention via `find -mtime +14 -delete`. It writes to PVC `infisical-db-backup`
 (1Gi, RWX, `nfs` StorageClass), which the nfs-subdir provisioner lands at
 `192.168.30.144:/mnt/storage/data/infisical/infisical-db-backup/` — namespace/pvc-name.
@@ -132,7 +132,7 @@ kubectl create namespace infisical-restore-test
 Pod manifest — `postgres:18-trixie`, not the CNPG operand image: the CNPG image
 isn't built to self-initialize from `POSTGRES_PASSWORD` the way the official
 image's entrypoint is. pg_dump/pg_restore's major version must be >= the
-server's (18.4 live), which the `18` tag satisfies.
+server's (18.7 live), which the `18` tag satisfies.
 
 ```yaml
 apiVersion: v1
