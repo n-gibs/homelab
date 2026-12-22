@@ -248,6 +248,7 @@ just provision          # Run Ansible against all nodes
 just bootstrap          # Bootstrap Cilium + ArgoCD + root ApplicationSet
 just bootstrap-diff     # Dry-run bootstrap
 just seal <name>        # Seal a secret from secrets/registry.tsv (omit name to reseal all)
+just db-dump <app>      # Run an app's database backup now
 just todos              # Show remaining TODOs in repo
 ```
 
