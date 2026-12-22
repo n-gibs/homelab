@@ -6,6 +6,10 @@
 # Backed up nightly by vaultwarden-db-backup to
 # 192.168.30.144:/mnt/storage/data/vaultwarden/vaultwarden-db-backup, alongside the pg_dump.
 
+# This folder and vaultwarden-db-backup must stay 1002:1002 mode 0700, inside a root-owned 0755
+# parent. The provisioner creates folders 0777, so repeat the chown and chmod after recreating
+# either claim. Root in a pod that mounts the share can still read both.
+
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -38,11 +38,12 @@ controllers:
               secretKeyRef:
                 name: vaultwarden-admin-token
                 key: token
-        # /data on the NAS was re-owned to 1000:1000 by hand; fsGroup does not apply to NFS.
+        # Not 1000: the media apps run as that and mount the whole NAS share. /data is owned by
+        # 1002 by hand, because fsGroup does not apply to NFS. See data-pvc-nfs.yaml.
         securityContext:
           runAsNonRoot: true
-          runAsUser: 1000
-          runAsGroup: 1000
+          runAsUser: 1002
+          runAsGroup: 1002
         resources:
           requests:
             cpu: 10m
