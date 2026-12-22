@@ -92,7 +92,7 @@
   become: true
   when: common_k3s_coredns_manifest.stat.exists
 
-# containerd's v2.3.7 default profile plus stacked peers, which Ubuntu 7.0 kernels give
+# containerd's v2.3.8 default profile plus stacked peers, which Ubuntu 7.0 kernels give
 # container processes (containerd#14485). Upstream #14487 adds only //&unconfined, so keep
 # this: a host profile that attaches by path (chromium) stacks in front and needs its own peer.
 # containerd skips its own profile when one of this name is loaded.
@@ -108,6 +108,8 @@
         #include <abstractions/base>
 
         network,
+        deny network alg,
+        deny network vsock,
         capability,
         file,
         umount,

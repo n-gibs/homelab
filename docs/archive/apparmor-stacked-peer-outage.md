@@ -75,7 +75,7 @@ the alert's `peer=` field names it.
 - **The profile itself.** containerd#14487 adds only the `//&unconfined` peer and rejects
   wildcards, so dropping our profile would bring the chromium denials back. When containerd
   changes, re-render the profile from the new template and keep the extra peers.
-- **`ContainerdProfileReview`** fires when a node leaves containerd `2.3.7-k3s1.36`, as a prompt
+- **`ContainerdProfileReview`** fires when a node leaves containerd `2.3.8-k3s1.36`, as a prompt
   to do that re-render. It also pauses kured.
 - **`AppArmorSignalDenials`** and **`AppArmorDenialFeedMissing`** in
   `system/monitoring-system/prometheusrule-kernel.yaml`, fed by a node textfile collector.
