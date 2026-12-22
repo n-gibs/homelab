@@ -39,8 +39,7 @@ controllers:
             dest=/backups/opencloud
             out="$dest/opencloud-$(date +%Y%m%d-%H%M%S).tar.gz"
             prev="$(ls -1 "$dest"/opencloud-*.tar.gz 2>/dev/null | tail -1)"
-            if mkdir -p "$dest" \
-              && tar --xattrs --xattrs-include='user.*' --exclude=./lost+found \
+            if tar --xattrs --xattrs-include='user.*' --exclude=./lost+found \
                 -C /data -czf "$out.tmp" . \
               && gzip -t "$out.tmp" \
               && mv "$out.tmp" "$out"; then

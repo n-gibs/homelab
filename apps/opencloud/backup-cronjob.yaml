@@ -40,7 +40,7 @@ spec:
                 - |
                   set -eu
                   # With the NAS down this write fails or hangs, before OpenCloud is stopped.
-                  mkdir -p /backups/opencloud
+                  # No mkdir -p: over NFS it can get EACCES for a folder that already exists.
                   touch /backups/opencloud/.last-run
                   kubectl rollout restart deployment/opencloud
                   kubectl rollout status deployment/opencloud --timeout=10m
