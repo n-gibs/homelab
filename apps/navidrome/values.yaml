@@ -12,7 +12,7 @@ controllers:
       app:
         image:
           repository: deluan/navidrome
-          tag: "0.65.0"
+          tag: "0.66.0"
         env:
           ND_MUSICFOLDER: /data/media/music
           ND_DATAFOLDER: /config
