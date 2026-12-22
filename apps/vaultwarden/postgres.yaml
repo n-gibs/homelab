@@ -7,7 +7,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+  # Pinned to the minor: :18 is whatever each node cached, so a fresh pull can change the version.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
 
   storage:
     # local-path per the CNPG exception in CLAUDE.md: streaming replication across the instances,
