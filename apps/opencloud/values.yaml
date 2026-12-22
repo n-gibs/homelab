@@ -89,7 +89,7 @@ controllers:
             valueFrom:
               secretKeyRef:
                 name: opencloud-admin
-                key: password
+                key: PASSWORD
         securityContext: *locked
         resources:
           requests:
