@@ -105,8 +105,8 @@ worker-01 (the NFS server) and running as uid/gid 1000 so the *arrs can hardlink
 
 Music goes through `/data/downloads/seedbox/.staging/music` first. Lidarr marks an album it finds
 half-copied as failed and never retries it, but it keeps retrying a folder that does not exist yet.
-Once the whole music copy succeeds, the job renames each album into `music/`. If a music file fails,
-new albums wait in staging for the next good run. `tv` and `movies` copy straight in, because Sonarr
+The job compares each staged album with the seedbox and renames it into `music/` only if every file is
+there. An incomplete album waits in staging for a later run, and the log says `held in staging`. `tv` and `movies` copy straight in, because Sonarr
 and Radarr retry what is missing. Keep staging inside `seedbox/`: hardlinks need the same filesystem,
 and Cleanuparr would sweep it up anywhere else under `/data/downloads`.
 

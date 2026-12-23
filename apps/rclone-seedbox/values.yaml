@@ -32,19 +32,31 @@ controllers:
             src=seedbox:/home/seedit4me/torrents/qbittorrent
             dst=/data/downloads/seedbox
             rc=0
+            staging=$dst/.staging/music
+            mkdir -p "$staging"
             # Lidarr never retries an album it saw half-copied, but does retry a missing folder.
-            # So music lands in .staging and each album appears in one rename. --compare-dest skips
+            # So music lands in staging and each album appears in one rename. --compare-dest skips
             # what is already in music/, and fails on those folders' modtimes without the flag after it.
-            if rclone copy "$src/music" "$dst/.staging/music" \
-              --compare-dest="$dst/music" --no-update-dir-modtime; then
-              for album in "$dst"/.staging/music/*; do
-                [ -e "$album" ] || continue
-                rclone moveto "$album" "$dst/music/${album##*/}" || rc=1
-              done
-              rclone rmdirs "$dst/.staging/music" --leave-root || rc=1
-            else
-              rc=1
-            fi
+            rclone copy "$src/music" "$staging" \
+              --compare-dest="$dst/music" --no-update-dir-modtime || rc=1
+            # The extra globs match names that start with a dot.
+            for path in "$staging"/* "$staging"/.[!.]* "$staging"/..?*; do
+              [ -e "$path" ] || continue
+              album=${path##*/}
+              if [ -d "$path" ]; then
+                # Hold back an album that is incomplete or gone from the seedbox. One already in
+                # music/ has only its missing files staged, so it would never pass this check.
+                if [ ! -e "$dst/music/$album" ] &&
+                  ! rclone check "$src/music/$album" "$path" --one-way; then
+                  echo "held in staging: $album"
+                  continue
+                fi
+              else
+                case $album in *.partial) continue ;; esac
+              fi
+              rclone moveto "$path" "$dst/music/$album" || rc=1
+            done
+            rclone rmdirs "$staging" --leave-root || rc=1
             # Sonarr and Radarr retry what is missing, so these copy straight in.
             # One category per arr, because an arr claims every torrent in its client's category
             # and a shared one leaves queues stuck at importBlocked. `temp` and `ratio` stay out.
