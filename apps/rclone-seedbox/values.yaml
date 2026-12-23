@@ -43,16 +43,13 @@ controllers:
             for path in "$staging"/* "$staging"/.[!.]* "$staging"/..?*; do
               [ -e "$path" ] || continue
               album=${path##*/}
-              if [ -d "$path" ]; then
-                # Hold back an album that is incomplete or gone from the seedbox. One already in
-                # music/ has only its missing files staged, so it would never pass this check.
-                if [ ! -e "$dst/music/$album" ] &&
-                  ! rclone check "$src/music/$album" "$path" --one-way; then
-                  echo "held in staging: $album"
-                  continue
-                fi
-              else
-                case $album in *.partial) continue ;; esac
+              case $album in *.partial) [ -d "$path" ] || continue ;; esac
+              # Hold back an album that is incomplete or gone from the seedbox. One already in
+              # music/ has only its missing files staged, so it would never pass this check.
+              if [ -d "$path" ] && [ ! -e "$dst/music/$album" ] &&
+                ! rclone check "$src/music/$album" "$path" --one-way; then
+                echo "held in staging: $album"
+                continue
               fi
               rclone moveto "$path" "$dst/music/$album" || rc=1
             done

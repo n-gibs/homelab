@@ -105,14 +105,14 @@ worker-01 (the NFS server) and running as uid/gid 1000 so the *arrs can hardlink
 
 Music goes through `/data/downloads/seedbox/.staging/music` first. Lidarr marks an album it finds
 half-copied as failed and never retries it, but it keeps retrying a folder that does not exist yet.
-The job compares each staged album with the seedbox and renames it into `music/` only if every file is
-there. An incomplete album waits in staging for a later run, and the log says `held in staging`. `tv` and `movies` copy straight in, because Sonarr
-and Radarr retry what is missing. Keep staging inside `seedbox/`: hardlinks need the same filesystem,
-and Cleanuparr would sweep it up anywhere else under `/data/downloads`.
+The job renames an album into `music/` only once every file on the seedbox is there. Until then it
+waits in staging, and the log says `held in staging`. `tv` and `movies` copy straight in, because
+Sonarr and Radarr retry what is missing. Keep staging inside `seedbox/`: hardlinks need the same
+filesystem, and Cleanuparr would sweep it up anywhere else under `/data/downloads`.
 
 The script in `values.yaml` is the authority on what is copied: `music`, `tv` and `movies`, one
-category per arr. Neither `ratio` nor the legacy `media` category is
-copied. `ratio` is deliberate, since those torrents exist to seed rather than to import. `media`
+category per arr. Neither `ratio` nor the legacy `media` category is copied. `ratio` is
+deliberate, since those torrents exist to seed rather than to import. `media`
 is history: it was the single shared category, and the destination still holds that era's files
 flat at the top of `/data/downloads/seedbox` alongside today's `tv/` and `music/`
 subdirectories. Anything still sitting in `media` on the seedbox is therefore **not** being
