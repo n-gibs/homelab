@@ -11,6 +11,8 @@ spec:
     - ReadWriteMany
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
+  # A recreated library needs `chown -R 1003:1003` and `chmod 0700` on the NAS folder,
+  # or the media apps can change or delete the photos.
   mountOptions:
     - nfsvers=4.1
   nfs:
