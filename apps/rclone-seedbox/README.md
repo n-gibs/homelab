@@ -100,8 +100,8 @@ alone cannot distinguish a real clear from one Prowlarr is about to overwrite.
 ## The sync job
 
 `values.yaml` is a CronJob, not a Deployment (hence no `vpa.yaml`): every 10 minutes it runs
-`rclone copy` from the seedbox's `.../qbittorrent` to `/data/downloads/seedbox` on NFS, pinned to
-worker-01 (the NFS server) and running as uid/gid 1000 so the *arrs can hardlink the result.
+`rclone copy` from the seedbox's `.../qbittorrent` to `/data/downloads/seedbox` on the TrueNAS
+export. It can run on any node, and runs as uid/gid 1000 so the *arrs can hardlink the result.
 
 Music goes through `/data/downloads/seedbox/.staging/music` first. Lidarr marks an album it finds
 half-copied as failed and never retries it, but it keeps retrying a folder that does not exist yet.
