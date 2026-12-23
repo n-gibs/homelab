@@ -23,30 +23,43 @@ controllers:
         image:
           repository: rclone/rclone
           tag: 1.76.1
+        # RCLONE_CONFIG_SEEDBOX_* and the flags shared by every rclone call are in env below.
         command:
-          - rclone
-        args:
-          - copy
-          - seedbox:/home/seedit4me/torrents/qbittorrent
-          - /data/downloads/seedbox
-          # One category per arr, because an arr claims every torrent in its client's category
-          # and a shared one leaves queues stuck at importBlocked. Copying the parent means
-          # naming what to take: `temp` is qBittorrent's scratch dir and `ratio` is manual
-          # seeding. With any --include present rclone excludes all else, so this is the contract.
-          - --include=/music/**
-          - --include=/tv/**
-          - --include=/movies/**
-          # ProFTPD's shell-less SFTP forces disable_hashcheck, so rclone compares size+modtime —
-          # and the destination gets stamped with the copy time, so nothing ever matches, every
-          # run re-transfers everything, and each re-copy renames a new inode into place and
-          # orphans an arr's hardlink. Size alone is sound: a completed torrent's size is fixed.
-          - --size-only
-          - --transfers=4
-          - --checkers=4
-          - --stats=1m
-          - --stats-one-line
-          - --log-level=INFO
+          - /bin/sh
+          - -c
+          - |
+            set -eu
+            src=seedbox:/home/seedit4me/torrents/qbittorrent
+            dst=/data/downloads/seedbox
+            rc=0
+            # Lidarr never retries an album it saw half-copied, but does retry a missing folder.
+            # So music lands in .staging and each album appears in one rename. --compare-dest skips
+            # what is already in music/, and fails on those folders' modtimes without the flag after it.
+            if rclone copy "$src/music" "$dst/.staging/music" \
+              --compare-dest="$dst/music" --no-update-dir-modtime; then
+              for album in "$dst"/.staging/music/*; do
+                [ -e "$album" ] || continue
+                rclone moveto "$album" "$dst/music/${album##*/}" || rc=1
+              done
+              rclone rmdirs "$dst/.staging/music" --leave-root || rc=1
+            else
+              rc=1
+            fi
+            # Sonarr and Radarr retry what is missing, so these copy straight in.
+            # One category per arr, because an arr claims every torrent in its client's category
+            # and a shared one leaves queues stuck at importBlocked. `temp` and `ratio` stay out.
+            rclone copy "$src" "$dst" --include='/tv/**' --include='/movies/**' || rc=1
+            exit "$rc"
         env:
+          # ProFTPD's shell-less SFTP forces disable_hashcheck, so rclone compares size+modtime,
+          # and copies get stamped with the copy time: nothing would match, and each re-copy would
+          # orphan an arr's hardlink. Size alone is sound: a completed torrent's size is fixed.
+          RCLONE_SIZE_ONLY: "true"
+          RCLONE_TRANSFERS: "4"
+          RCLONE_CHECKERS: "4"
+          RCLONE_STATS: 1m
+          RCLONE_STATS_ONE_LINE: "true"
+          RCLONE_LOG_LEVEL: INFO
           # rclone builds the "seedbox:" remote from these. The username and
           # password come from the sealed secret via envFrom below.
           RCLONE_CONFIG_SEEDBOX_TYPE: sftp

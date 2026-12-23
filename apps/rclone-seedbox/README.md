@@ -103,13 +103,21 @@ alone cannot distinguish a real clear from one Prowlarr is about to overwrite.
 `rclone copy` from the seedbox's `.../qbittorrent` to `/data/downloads/seedbox` on NFS, pinned to
 worker-01 (the NFS server) and running as uid/gid 1000 so the *arrs can hardlink the result.
 
-The `--include` list is the contract, and `values.yaml` is the authority on it: `/music/**`,
-`/tv/**`, `/movies/**`, one category per arr. Neither `ratio` nor the legacy `media` category is
+Music goes through `/data/downloads/seedbox/.staging/music` first. Lidarr marks an album it finds
+half-copied as failed and never retries it, but it keeps retrying a folder that does not exist yet.
+Once the whole music copy succeeds, the job renames each album into `music/`. If a music file fails,
+new albums wait in staging for the next good run. `tv` and `movies` copy straight in, because Sonarr
+and Radarr retry what is missing. Keep staging inside `seedbox/`: hardlinks need the same filesystem,
+and Cleanuparr would sweep it up anywhere else under `/data/downloads`.
+
+The script in `values.yaml` is the authority on what is copied: `music`, `tv` and `movies`, one
+category per arr. Neither `ratio` nor the legacy `media` category is
 copied. `ratio` is deliberate, since those torrents exist to seed rather than to import. `media`
 is history: it was the single shared category, and the destination still holds that era's files
 flat at the top of `/data/downloads/seedbox` alongside today's `tv/` and `music/`
 subdirectories. Anything still sitting in `media` on the seedbox is therefore **not** being
-copied, so check the destination before deleting one with files. `concurrencyPolicy: Forbid` plus the `--size-only` comparison are both load-bearing; the
+copied, so check the destination before deleting one with files. `concurrencyPolicy: Forbid` and the
+size-only comparison (`RCLONE_SIZE_ONLY`) are both load-bearing; the
 reasons are in the comments next to them. `just sync-seedbox` triggers a run out of band.
 
 ## Access
