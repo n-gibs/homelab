@@ -1,4 +1,4 @@
 chartName: vpa
 chartRepo: https://charts.fairwinds.com/stable
-chartVersion: 5.2.2
+chartVersion: 5.2.3
 syncWave: "2"
