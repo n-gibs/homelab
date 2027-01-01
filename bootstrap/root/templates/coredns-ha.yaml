@@ -1,3 +1,4 @@
+{{- if eq .Values.cluster "k3s" }}
 ---
 # Own Application rather than the `system` ApplicationSet: that generator builds a Helm
 # source from app.yaml, and this has no chart. Its objects must also land in kube-system,
@@ -25,3 +26,4 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+{{- end }}

@@ -17,6 +17,8 @@ spec:
     repoURL: {{ .Values.gitops.repo }}
     targetRevision: {{ .Values.gitops.revision }}
     path: system/kube-system
+    directory:
+      exclude: '{{ include "root.exclude" . }}'
   syncPolicy:
     automated:
       prune: true

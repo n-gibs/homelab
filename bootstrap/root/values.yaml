@@ -1,3 +1,4 @@
+cluster: k3s # or talos
 gitops:
   repo: https://github.com/n-gibs/homelab # update with your repo URL
   revision: main
