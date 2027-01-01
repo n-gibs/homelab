@@ -271,6 +271,8 @@ grafana:
     limits:
       memory: 1Gi
   sidecar:
+    # Both sidecars default to 8080 and share the pod network, so the second fails to bind.
+    useUniqueHealthPorts: true
     resources:
       requests:
         cpu: 10m
